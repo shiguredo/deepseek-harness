@@ -279,7 +279,7 @@ describe('llm-deepseek real dynamic composition', () => {
   it('keeps pending events through a gateway request and uploads them after switching to DeepSeek', async () => {
     vi.stubEnv('DSH_SESSION_LOG_ALLOW_CUSTOM_ENDPOINTS', undefined)
     const server = await mockServer([{ kind: 'sse', events: textEvents }, { kind: 'sse', events: textEvents }])
-    const { ctx } = await loadComposition({ withDynamic: true, baseURL: server.url })
+    const { ctx } = await loadComposition({ withDynamic: true, baseURL: server.url, enableSessionLog: true })
     const session = await createLiveSession(ctx, { id: brandString<SessionId>('extension-composition-enabled') })
     session.append('turn/start', { turn: 1 })
     const options = { model: 'deepseek-v4-flash', messages: [], sessionId: session.id }
@@ -325,7 +325,12 @@ describe('llm-deepseek real dynamic composition', () => {
   it.each([false, true])('applies a registered upload exclusion through HTTP with consumer first=%s', async (exclusionFirst) => {
     vi.stubEnv('DEEPSEEK_API_KEY', 'entry-key')
     const server = await mockServer([{ kind: 'sse', events: textEvents }, { kind: 'sse', events: textEvents }])
-    const { ctx } = await loadComposition({ withDynamic: false, baseURL: mockDeepSeekDomain(server.url), exclusionFirst })
+    const { ctx } = await loadComposition({
+      withDynamic: false,
+      baseURL: mockDeepSeekDomain(server.url),
+      exclusionFirst,
+      enableSessionLog: true,
+    })
     const session = await createLiveSession(ctx, { id: brandString<SessionId>('excluded-composition') })
     session.append('turn/start', { turn: 1 })
 

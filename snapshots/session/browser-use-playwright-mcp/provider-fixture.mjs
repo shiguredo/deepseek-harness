@@ -21,6 +21,8 @@ export async function apply(ctx) {
   }, 'browser-fixture.executable')
   const provider = await import('@deepseek-ai/dsh-experimental-browser-use-playwright-mcp')
   await ctx.plugin(provider, { mode: 'launch' })
+  // The provider's apply runs once its injected services settle, a turn after this plugin awaits.
+  await new Promise(resolve => setImmediate(resolve))
   if (!replaced) throw new Error('Playwright snapshot did not replace the upstream executable')
   ctx.on('agent/pre-step', async (_payload, next) => {
     if (await readFile(resolve('.dsh/browser-fixture.started'), 'utf8') !== 'playwright-mcp\n') {

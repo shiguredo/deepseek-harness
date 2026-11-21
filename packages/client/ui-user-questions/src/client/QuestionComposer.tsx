@@ -259,14 +259,23 @@ export function QuestionComposer(props: QuestionComposerProps) {
         useQuestionCard={props.useQuestionCard}
         actions={props.actions}
         appendToDraft={props.appendToDraft}
+        renderSlot={props.renderSlot}
       />
     )
-    : <PlanReviewPanel key={question.key} pending={question} review={review} t={props.t} renderSlot={props.renderSlot} />
+    : (
+      <PlanReviewPanel
+        key={question.key}
+        pending={question}
+        review={review}
+        t={props.t}
+        renderSlot={props.renderSlot}
+      />
+    )
 }
 
 type QuestionFlowProps =
   { pending: PendingQuestion }
-  & Pick<QuestionComposerProps, 't' | 'useStore' | 'useQuestionCard' | 'actions' | 'appendToDraft'>
+  & Pick<QuestionComposerProps, 't' | 'useStore' | 'useQuestionCard' | 'actions' | 'appendToDraft' | 'renderSlot'>
 
 /**
  * Whether a selection still names the options a draft started with, in the same order.
@@ -336,7 +345,7 @@ function movesAnswers(pending: PendingQuestion): boolean {
   return pending.withdrawn() && pending.snapshot().state !== 'continued'
 }
 
-function QuestionFlow({ pending, t, useStore, useQuestionCard, actions, appendToDraft }: QuestionFlowProps) {
+function QuestionFlow({ pending, t, useStore, useQuestionCard, actions, appendToDraft, renderSlot }: QuestionFlowProps) {
   const descriptionIdPrefix = useId()
   const questions = pending.questions
   // A read-only card built from a settled call's transcript: the same panel
@@ -636,16 +645,17 @@ function QuestionFlow({ pending, t, useStore, useQuestionCard, actions, appendTo
         aria-labelledby={`question-${pending.key}-${String(index)}`}
       >
         <header className={css.header}>
-          {(question.header !== undefined || minimized) && (
-            <div className={css.headingBlock}>
-              {question.header !== undefined && <div className={css.eyebrow}>{question.header}</div>}
-              {minimized && (
-                <h2 className={css.title} id={`question-${pending.key}-${String(index)}`}>
-                  {question.question}
-                </h2>
-              )}
+          <div className={css.headingBlock}>
+            <div className={css.headerLead}>
+              {renderSlot('conversation.question.header.lead', {})}
             </div>
-          )}
+            {question.header !== undefined && <div className={css.eyebrow}>{question.header}</div>}
+            {minimized && (
+              <h2 className={css.title} id={`question-${pending.key}-${String(index)}`}>
+                {question.question}
+              </h2>
+            )}
+          </div>
           <div className={css.headerActions}>
             {countdown !== undefined && card.waitState !== 'waiting' && card.waitState !== 'editing' && card.waitState !== 'continued' && (
               <span className={css.waitStatus}>
