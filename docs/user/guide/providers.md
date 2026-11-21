@@ -235,6 +235,14 @@ A deployment can supply providers to every profile on a machine by writing provi
 
 The Models page lists such a provider beside your own and opens it with the settings the deployment gave it. It cannot be deleted there. You can enter your own API key for it; a change to any other field is refused when you save, because the deployment's file holds that provider. Your own providers stay in your profile's file and are not affected when the deployment replaces its file. A provider ID selects one configuration, so when both files use the same ID the deployment's row is in effect, your provider of that ID is not shown, and it serves again once the deployment removes its row. A deployment that offers a vendor you may also configure yourself gives its row an ID of its own and a display name. Only an ID that names a built-in provider takes that provider's address and models; any other ID declares `api`, `baseURL`, and `models`, as in the example.
 
+### Peak-hour routing
+
+Some providers bill a model at a higher rate during published peak hours. Ollama Cloud charges twice its off-peak rate for `deepseek-v4.1-flash:1017` and `deepseek-v4-pro:0813` from 12:00 to 18:00 UTC on weekdays. For those models **Settings → Models** offers **Peak routing** under **Customized settings**: choose a destination provider and model, and requests use the destination during that window and the routed model the rest of the time.
+
+The window is the provider's price policy rather than a setting. It ships with the model's catalog entry, so the page states the hours instead of offering time fields, and a period written into `cordis.patch.yml` is ignored in favor of it. Weekends are off-peak all day in UTC, so the window never covers one.
+
+The destination comes from the installed catalog, so it authenticates with its own credential: a destination that is also a configured provider keeps that provider's credential, and one only the catalog describes resolves its own API key from the environment. Requests inside the window go to the destination with no fallback, so a missing destination credential fails those requests rather than reverting to the routed provider.
+
 ## Troubleshooting
 
 - **`MISSING_CREDENTIAL`** — Store the provider key through the Models page or supply the referenced environment variable.

@@ -160,7 +160,9 @@ describe.skipIf(MODE === 'record')('web e2e: paced read-aloud of a settled reply
     // An earlier reply shows its action row only on hover or focus. This transcript has one reply, so its row is put in
     // that mode to check what a reading relies on: an action in progress keeps the row visible by itself.
     const tail = page.locator('[data-turn-tail]')
-    const rowOpacity = (): Promise<string> => tail.locator('[data-clock="end"]').evaluate(element => getComputedStyle(element).opacity)
+    // The clock is a sibling line in this composition; the assistant actions
+    // row is the element whose opacity the reveal rules toggle.
+    const rowOpacity = (): Promise<string> => tail.locator('[data-variant="assistant"]').evaluate(element => getComputedStyle(element).opacity)
     const leaveRow = async (): Promise<void> => {
       await page.mouse.move(5, 5)
       await page.evaluate(() => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur() })

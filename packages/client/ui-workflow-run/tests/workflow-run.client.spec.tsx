@@ -369,6 +369,7 @@ function panelProps(data: WorkflowRunChatData, sessions = listState(), openSessi
     useDisclosure: () => { throw new Error('unused') },
     useGroupAction: () => { throw new Error('unused') },
     usePresentation: () => { throw new Error('unused') },
+    clockTimeZone: 'local',
     openFile: () => {},
     inspectCall: () => {},
     inspectRequest: () => {},

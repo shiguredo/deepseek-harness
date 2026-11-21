@@ -52,6 +52,14 @@
     - text: 实验性 在“插件”页新增“连接器”标签，可查看、安装和打开官方连接器。
     - status
     - switch "启用 连接器"
+- heading "时雨堂内置插件设置" [level=3]
+- list:
+  - listitem:
+    - button "查看 使用 Ollama Cloud 的网页搜索与页面获取": 使用 Ollama Cloud 的网页搜索与页面获取
+    - text: 设置 Ollama Cloud 的网页搜索与抓取提供方。
+  - listitem:
+    - button "查看 Git 推送防护": Git 推送防护
+    - text: 在 Git 推送执行前请求确认。
 - heading "已安装插件" [level=3]
 - list:
   - listitem:

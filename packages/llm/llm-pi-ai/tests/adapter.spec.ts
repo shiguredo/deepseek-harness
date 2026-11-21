@@ -99,11 +99,13 @@ async function harness(baseURL: string, overrides: Record<string, unknown> = {})
 function adapterOf(
   providers: Record<string, LlmPiAi.PiAiProviderProfile>,
   apiKey: string | undefined = 'test-key',
+  refreshOAuth?: (provider: string) => Promise<'refreshed' | 'failed' | 'unsupported'>,
 ): PiAiAdapter {
   return new PiAiAdapter({
     profiles: () => resolveProfiles(providers),
     resolveApiKey: () => Promise.resolve(apiKey),
     auth: memoryAuth(),
+    ...refreshOAuth === undefined ? {} : { refreshOAuth },
   })
 }
 
@@ -538,6 +540,143 @@ describe('PiAiAdapter provider routing', () => {
       failure: { code: 'RATE_LIMIT', status: 429, providerRetryAfterMs: 7000, requestId: 'req_limited' },
     })
     expect(server.paths).toEqual(['/chat/completions'])
+  })
+
+  describe('rejected OAuth sign-in', () => {
+    const invalidated = JSON.stringify({
+      error: { message: 'Encountered invalidated oauth token for user, failing request' },
+    })
+
+    /** A keyless route that authenticates with a request header rather than `apiKeyEnv`. */
+    const keylessGateway = (url: string) => ({
+      gateway: {
+        api: 'openai-completions',
+        baseURL: url,
+        headers: { authorization: 'Bearer fixture' },
+        models: [{ id: 'gateway-model' }],
+      },
+    })
+
+    /** Mount one direct adapter over its mock endpoint. */
+    const mounting = async (
+      url: string,
+      refresh?: (provider: string) => Promise<'refreshed' | 'failed' | 'unsupported'>,
+    ): Promise<Context> => {
+      const ctx = new Context()
+      await ctx.plugin(LlmRuntime)
+      ctx.llm.registerAdapter(['gateway'], adapterOf(keylessGateway(url), undefined, refresh))
+      return ctx
+    }
+
+    it('exchanges a rejected sign-in and retries once on the fresh grant', async () => {
+      const server = await mockServer([{ status: 401, body: invalidated }, { events: textEvents }])
+      const refresh = vi.fn(() => Promise.resolve('refreshed' as const))
+      const ctx = await mounting(server.url, refresh)
+
+      const result = await assemble(ctx, { provider: 'gateway', model: 'gateway-model', messages: [] })
+
+      expect(result.message.content).toEqual([{ type: 'text', text: 'hello' }])
+      expect(refresh).toHaveBeenCalledTimes(1)
+      expect(refresh).toHaveBeenCalledWith('gateway')
+      expect(server.requests).toHaveLength(2)
+    })
+
+    it('asks for a new sign-in when the exchange fails', async () => {
+      const server = await mockServer([{ status: 401, body: invalidated }])
+      const refresh = vi.fn(() => Promise.resolve('failed' as const))
+      const ctx = await mounting(server.url, refresh)
+
+      const result = await assemble(ctx, { provider: 'gateway', model: 'gateway-model', messages: [] })
+
+      expect(result.finish).toMatchObject({
+        kind: 'error',
+        failure: { code: 'PI_AI_ERROR', message: expect.stringContaining('sign in again') as string },
+      })
+      expect(refresh).toHaveBeenCalledTimes(1)
+      expect(server.requests).toHaveLength(1)
+    })
+
+    it('keeps the provider failure when the route has no sign-in to exchange', async () => {
+      const server = await mockServer([{ status: 401, body: invalidated }])
+      const refresh = vi.fn(() => Promise.resolve('unsupported' as const))
+      const ctx = await mounting(server.url, refresh)
+
+      const result = await assemble(ctx, { provider: 'gateway', model: 'gateway-model', messages: [] })
+
+      expect(result.finish).toMatchObject({
+        kind: 'error',
+        failure: { code: 'AUTH', message: expect.stringContaining('invalidated oauth token') as string },
+      })
+      expect(refresh).toHaveBeenCalledTimes(1)
+      expect(server.requests).toHaveLength(1)
+    })
+
+    it('does not exchange a sign-in twice when the retry is rejected again', async () => {
+      const server = await mockServer([
+        { status: 401, body: invalidated },
+        { status: 401, body: invalidated },
+      ])
+      const refresh = vi.fn(() => Promise.resolve('refreshed' as const))
+      const ctx = await mounting(server.url, refresh)
+
+      const result = await assemble(ctx, { provider: 'gateway', model: 'gateway-model', messages: [] })
+
+      expect(result.finish.kind).toBe('error')
+      expect(refresh).toHaveBeenCalledTimes(1)
+      expect(server.requests).toHaveLength(2)
+    })
+
+    it('leaves the provider failure alone without an exchange hook', async () => {
+      const server = await mockServer([{ status: 401, body: invalidated }])
+      const ctx = await mounting(server.url)
+
+      const result = await assemble(ctx, { provider: 'gateway', model: 'gateway-model', messages: [] })
+
+      expect(result.finish).toMatchObject({ kind: 'error', failure: { code: 'AUTH' } })
+      expect(server.requests).toHaveLength(1)
+    })
+
+    it('runs the plugin exchange hook for a route with no OAuth method', async () => {
+      const server = await mockServer([{ status: 401, body: invalidated }])
+      const ctx = new Context()
+      await ctx.plugin(LlmRuntime)
+      await ctx.plugin(LlmPiAi, {
+        providers: {
+          gateway: {
+            api: 'openai-completions',
+            baseURL: server.url,
+            headers: { authorization: 'Bearer fixture' },
+            models: [{ id: 'gateway-model' }],
+          },
+        },
+      })
+
+      const result = await assemble(ctx, { provider: 'gateway', model: 'gateway-model', messages: [] })
+
+      expect(result.finish).toMatchObject({ kind: 'error', failure: { code: 'AUTH' } })
+      expect(server.requests).toHaveLength(1)
+    })
+
+    it('does not exchange a route that resolves an API key reference', async () => {
+      const server = await mockServer([{ status: 401, body: invalidated }])
+      const refresh = vi.fn(() => Promise.resolve('refreshed' as const))
+      const ctx = new Context()
+      await ctx.plugin(LlmRuntime)
+      ctx.llm.registerAdapter(['gateway'], adapterOf({
+        gateway: {
+          apiKeyEnv: 'PI_TEST_KEY',
+          api: 'openai-completions',
+          baseURL: server.url,
+          models: [{ id: 'gateway-model' }],
+        },
+      }, 'test-key', refresh))
+
+      const result = await assemble(ctx, { provider: 'gateway', model: 'gateway-model', messages: [] })
+
+      expect(result.finish).toMatchObject({ kind: 'error', failure: { code: 'AUTH' } })
+      expect(refresh).not.toHaveBeenCalled()
+      expect(server.requests).toHaveLength(1)
+    })
   })
 
   it('uses the resolved catalog context window for usage-based overflow detection', async () => {
