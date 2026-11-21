@@ -823,8 +823,10 @@ describe('web e2e: persisted subagent conversation and human continuation', () =
       await input.fill('/')
       await page.getByRole('option', { name: /^Model/ }).click()
       await page.getByRole('option', { name: 'DeepSeek-V4-Flash', exact: true }).click()
-      await expect.poll(() => trigger.getAttribute('aria-label')).toBe('Select model, current DeepSeek-V4-Flash')
-      await expect.poll(() => observerTrigger.getAttribute('aria-label')).toBe('Select model, current DeepSeek-V4-Flash')
+      // This composition names the provider in the trigger, so the same model id
+      // stays distinguishable across providers.
+      await expect.poll(() => trigger.getAttribute('aria-label')).toBe('Select model, current DeepSeek · DeepSeek-V4-Flash')
+      await expect.poll(() => observerTrigger.getAttribute('aria-label')).toBe('Select model, current DeepSeek · DeepSeek-V4-Flash')
       await expect.poll(() => scaffold.ctx.agents.get(childId), { timeout: 10_000 }).toBeUndefined()
       expect(scaffold.ctx.agentDefaultModel.currentSelection()).toEqual(defaults)
     } finally { await observer.close() }

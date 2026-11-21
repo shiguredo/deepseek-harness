@@ -33,6 +33,8 @@
     - button "All replies"
     - text: Show coding view Shows trajectory, code diffs, and all Agent presets
     - switch "Show coding view" [checked]
+    - text: Timestamp time zone Time zone the message timestamps use
+    - button "Device time zone"
     - text: Performance & usage Choose how much performance and usage information to show
     - button "Detailed"
   - region "Interaction and shortcuts":

@@ -10,6 +10,7 @@
  * hover cards are suppressed while their menu is open.
  */
 import { useEffect, useId, useRef } from 'react'
+import type { MouseEvent } from 'react'
 import clsx from 'clsx'
 import type { PropsRenderSlots } from '@deepseek-ai/dsh-client-ui-slots/client'
 import {
@@ -492,10 +493,12 @@ export function SearchResultItem({
 /**
  * One top-level 32px session row: leading 16px cell (status dot, or the
  * leading seat while the row's primary state is idle), title, relative time or
- * compact pending label, and the row actions menu. A row that owns a state dot
- * keeps that cell and renders no seat, so an ambient automation mark never
- * appears beside the row's own state dot. An archived row keeps the cell blank:
- * neither marker renders there, and its live status stays on the hover card.
+ * compact pending label, and the row actions menu. A flat row adds the owning
+ * Workspace label above the title, because its hierarchy-free list has no
+ * group header to name the Workspace. A row that owns a state dot keeps that
+ * cell and renders no seat, so an ambient automation mark never appears beside
+ * the row's own state dot. An archived row keeps the cell blank: neither
+ * marker renders there, and its live status stays on the hover card.
  * The row accepts Tab focus and opens with unmodified Enter or Space; descendant controls
  * handle their own activation without opening the row.
  * @param props.node - derived session node.
@@ -510,6 +513,7 @@ export function SearchResultItem({
  * @param props.onReveal - scroll this row into view after search navigation, then acknowledge it.
  * @param props.drag - optional row-drag target wiring; blank rows, and rows whose access excludes
  * `workspace/insertSessionBefore`, cannot start a drag.
+ * @param props.flat - flat-list presentation: names the owning Workspace above the title.
  * @param props.home - host account home for POSIX hover-path abbreviation.
  * @param props.useSessionAccess - the browser root's Session access Hook; the title double-click
  * renames only while it allows `session/rename`.
@@ -518,7 +522,7 @@ export function SearchResultItem({
  */
 export function SessionNodeItem({
   node, currentId, now, onOpen, onRenameRequest, renderSlot, renderFactorySlot, useContextMenuOpener,
-  useContextMenu, onReveal, drag, home, useSessionAccess, t,
+  useContextMenu, onReveal, drag, flat = false, home, useSessionAccess, t,
 }: {
   useContextMenu: WorkspaceBrowserProps['useContextMenu']
   renderFactorySlot: WorkspaceBrowserProps['renderFactorySlot']
@@ -533,6 +537,8 @@ export function SessionNodeItem({
   onReveal?: (() => void) | undefined
   /** Present on reorderable-list rows so every row can remain a drop target. */
   drag?: RowDragProps | undefined
+  /** Flat-list presentation: renders the owning Workspace label above the title. */
+  flat?: boolean | undefined
   /** Host account home; POSIX home-rooted hover paths display as `~`. */
   home?: string | undefined
   t: RowTranslate
@@ -556,6 +562,13 @@ export function SessionNodeItem({
   const reorderable = useSessionAccess(node.id, 'workspace/insertSessionBefore')
   const draggable = !row.blank && !row.archived
   const reorderDraggable = draggable && drag !== undefined && reorderable
+  // The flat list has no group header, so the row itself names the Workspace;
+  // an empty label means neither a Workspace nor a named directory accounts for it.
+  const workspaceLabel = !flat
+    ? undefined
+    : row.workspace === undefined || row.workspace === ''
+      ? t('group.ungrouped')
+      : row.workspace
   // The row's gesture and its button share one opener id, so the conversation
   // title's menu for the same Session leaves this row unchanged.
   const menuOpener = useId()
@@ -569,6 +582,26 @@ export function SessionNodeItem({
   const renameArmed = useRef(false)
   const disarmRename = useRef(() => { renameArmed.current = false }).current
   const marquee = useHoverMarquee(titleRef, { hold: menuOpen })
+  // Both presentations render the same title cell: the flat list only wraps it
+  // in the Workspace label its group header would have carried.
+  const titleCell = {
+    ref: titleRef,
+    className: css.title,
+    onMouseDown: (event: MouseEvent<HTMLSpanElement>): void => {
+      if (event.detail !== 1) return
+      renameArmed.current = true
+      // One shared function and options: repeated presses add one listener.
+      window.addEventListener('blur', disarmRename, { once: true })
+    },
+    onDoubleClick: row.blank || !renamable
+      ? undefined
+      : (event: MouseEvent<HTMLSpanElement>): void => {
+        event.stopPropagation()
+        if (!renameArmed.current) return
+        renameArmed.current = false
+        onRenameRequest(node.id, row.title)
+      },
+  }
   useEffect(() => {
     if (onReveal === undefined) return
     rowRef.current?.scrollIntoView({ block: 'nearest' })
@@ -581,6 +614,7 @@ export function SessionNodeItem({
       className={clsx(
         css.sessionRow, selected && css.selected, menuOpen && css.menuOpen,
         row.archived && css.archived,
+        flat && css.flatSessionRow,
         drag?.marker === 'before' && css.dropBefore, drag?.marker === 'after' && css.dropAfter,
       )}
       role="treeitem"
@@ -636,26 +670,14 @@ export function SessionNodeItem({
           ? <SessionStatusDots statuses={statuses} />
           : renderSlot('sidebar.session.row.leading', { sessionId: node.id }))}
       </span>
-      <MarqueeText
-        ref={titleRef}
-        className={css.title}
-        onMouseDown={(e) => {
-          if (e.detail !== 1) return
-          renameArmed.current = true
-          // One shared function and options: repeated presses add one listener.
-          window.addEventListener('blur', disarmRename, { once: true })
-        }}
-        onDoubleClick={row.blank || !renamable
-          ? undefined
-          : (e) => {
-            e.stopPropagation()
-            if (!renameArmed.current) return
-            renameArmed.current = false
-            onRenameRequest(node.id, row.title)
-          }}
-      >
-        {title}
-      </MarqueeText>
+      {workspaceLabel === undefined
+        ? <MarqueeText {...titleCell}>{title}</MarqueeText>
+        : (
+          <span className={css.flatCell}>
+            <span className={css.workspace}>{workspaceLabel}</span>
+            <MarqueeText {...titleCell}>{title}</MarqueeText>
+          </span>
+        )}
       {/* Blank rows have no first prompt, so neither trailing details nor
           actions for existing content are available. */}
       {!row.blank && (
