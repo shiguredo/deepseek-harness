@@ -7,7 +7,7 @@ import type { TokenUsageProjection } from '@deepseek-ai/dsh-token-meter/client'
 import { makeTranslate } from '@deepseek-ai/dsh-client-test-runtime'
 import { en as commonEn } from '@deepseek-ai/dsh-client-locale/src/locales/en.ts'
 import { zh as commonZh } from '@deepseek-ai/dsh-client-locale/src/locales/zh.ts'
-import { ActivityPill, UsagePill, formatDuration, type StatPillProps } from '../src/client/chat/StatsPills.tsx'
+import { ActivityPill, UsagePill, StatsPills as StatsPillsBlock, formatDuration, type StatPillProps } from '../src/client/chat/StatsPills.tsx'
 import { formatTokensPerSecond } from '../src/client/chat/message-chrome.ts'
 import { formatCacheHitPercent, formatTokens } from '../src/client/chat/token-format.ts'
 import { de, en, es, fr, ja, pt, ru, zh } from '../src/client/locale.ts'
@@ -120,6 +120,30 @@ describe('composer stats pills', () => {
     const usagePill = view.getByRole('button')
     expect(usagePill.textContent).toBe('105 tok·Cache hit 90%')
     expect(usagePill.getAttribute('aria-label')).toBe('105 tok · Cache hit 90%')
+  })
+
+  it('keeps the row mounted for a lead-seat occupant and renders it before the pills', () => {
+    const seat = <span>⎇ main</span>
+    const empty = render(
+      <StatsPillsBlock {...props({ sessionStats: sessionStats({}) })} renderSlot={() => seat} />,
+    )
+    expect(empty.container.firstElementChild?.firstElementChild?.textContent).toBe('⎇ main')
+    const view = render(<StatsPillsBlock {...props()} renderSlot={() => seat} />)
+    const row = view.container.firstElementChild as HTMLElement
+    expect(row.firstElementChild?.textContent).toBe('⎇ main')
+    const [seatLine, figuresLine] = [...row.children] as [HTMLElement, HTMLElement]
+    expect(seatLine.textContent).toBe('⎇ main')
+    expect([...figuresLine.children].map(child => child.textContent)).toEqual([
+      '1 turns 1 steps·20 tok/s',
+      '105 tok·Cache hit 90%',
+    ])
+    empty.rerender(
+      <StatsPillsBlock {...props({ sessionStats: sessionStats({}) })}
+        renderSlot={() => seat} usePerformanceUsage={selector => selector('compact')} />,
+    )
+    const compactRow = empty.container.firstElementChild as HTMLElement
+    expect(compactRow.firstElementChild?.textContent).toBe('⎇ main')
+    expect(compactRow.textContent).toBe('⎇ main')
   })
 
   it.each([

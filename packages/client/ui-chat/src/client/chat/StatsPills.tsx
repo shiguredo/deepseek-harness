@@ -1,10 +1,10 @@
-/** Composer activity and usage read independent whole-Session projections. */
+/** Composer activity and usage read independent whole-Session projections; the composer statistics block also hosts its lead seat. */
 
 import { memo, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { IconDatabaseOutlineRegular, IconGaugeOutlineRegular, Tooltip } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { UseProjection } from '@deepseek-ai/dsh-api-session-controller/client'
-import type { InjectFace } from '@deepseek-ai/dsh-client-ui-slots/client'
+import type { InjectFace, PropsRenderSlots } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { SessionStatsProjection } from '@deepseek-ai/dsh-session-stats/client'
 import type { TokenUsageProjection } from '@deepseek-ai/dsh-token-meter/client'
 import type { ChatViewSlotProps, PerformanceUsageInjected } from '../contract/slots.ts'
@@ -266,5 +266,29 @@ export const UsagePill = memo(function UsagePill({ useProjection, usePerformance
       </dl>
       {/* jscpd:ignore-end */}
     </DialogPill>
+  )
+})
+
+/** The whole stats row: the shared pill props plus its lead seat renderer. */
+export interface StatsPillsProps extends StatPillProps {
+  /** Renderer for this row's lead seat, rendered before the pills. */
+  renderSlot: PropsRenderSlots<'conversation.composer.stats.lead'>['renderSlot']
+}
+
+/**
+ * The composer stats block: the lead seat on its own first row, the figure
+ * pills on the second. It mounts with the composer so a lead-seat occupant is
+ * not gated on the first closed step; CSS keeps a contentless row out of the
+ * layout.
+ */
+export const StatsPills = memo(function StatsPills({ renderSlot, ...pillProps }: StatsPillsProps) {
+  return (
+    <div className={css.root} data-composer-stats>
+      <div className={css.lead}>{renderSlot('conversation.composer.stats.lead', {})}</div>
+      <div className={css.figures}>
+        <ActivityPill {...pillProps} />
+        <UsagePill {...pillProps} />
+      </div>
+    </div>
   )
 })

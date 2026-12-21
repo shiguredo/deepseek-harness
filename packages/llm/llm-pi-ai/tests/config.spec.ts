@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { assertServiceable, Config, resolveProfiles, type Options } from '../src/config.ts'
+import { assertServiceable, Config, resolveProfiles, type Options, type PiAiProviderProfile } from '../src/config.ts'
+import type { PiAiPeakProvider } from '../src/peak.ts'
 
 /** Validate one hand-declared route, with the caller's fields layered onto it. */
 const routeWith = (profile: Record<string, unknown>): (() => unknown) =>
@@ -31,6 +32,11 @@ describe('reasoning schema boundary', () => {
   it('rejects a level pi-ai does not know at the write that produced it', () => {
     expect(configWith({ reasoningEfforts: { ultra: 'x' } })).toThrow(/"off"/)
     expect(configWith({ reasoningEfforts: { high: 42 } })).toThrow()
+  })
+
+  it('accepts a known model default effort and rejects an unknown one', () => {
+    expect(configWith({ defaultReasoningEffort: 'high' })).not.toThrow()
+    expect(configWith({ defaultReasoningEffort: 'ultra' })).toThrow()
   })
 
   it('keeps false distinguishable from an absent declaration', () => {
@@ -82,6 +88,43 @@ describe('modality schema boundary', () => {
     const absent = configWith({})() as Materialized
     expect(absent.providers['acme-gateway']?.models?.[0]?.input).toEqual([])
     expect(absent.providers['acme-gateway']?.defaultInput).toEqual(['text'])
+  })
+})
+
+describe('peak destination routes', () => {
+  /** One Ollama Cloud model routed to the caller's destination. */
+  const peakWindow = (peak: PiAiPeakProvider): Options => ({
+    providers: Config({
+      providers: { 'ollama-cloud': { models: [{ id: 'deepseek-v4.1-flash:1017', peak: [peak] }] } },
+    }).providers.get() as Record<string, PiAiProviderProfile>,
+  })
+
+  it('accepts a destination the installed catalog describes without asking the registry', () => {
+    expect(() => {
+      assertServiceable(peakWindow({ provider: 'opencode-go', model: 'deepseek-v4.1-flash' }), undefined, () => false)
+    }).not.toThrow()
+  })
+
+  it('refuses a destination no adapter registers', () => {
+    expect(() => {
+      assertServiceable(peakWindow({ provider: 'deepseek-official', model: 'deepseek-flash' }), undefined, () => false)
+    }).toThrow(/peak provider "deepseek-official" is not a registered route/)
+  })
+
+  it('accepts a destination another adapter registers', () => {
+    expect(() => {
+      assertServiceable(
+        peakWindow({ provider: 'deepseek-official', model: 'deepseek-flash' }),
+        undefined,
+        provider => provider === 'deepseek-official',
+      )
+    }).not.toThrow()
+  })
+
+  it('skips the registry check when the caller supplies no lookup', () => {
+    expect(() => {
+      assertServiceable(peakWindow({ provider: 'deepseek-official', model: 'deepseek-flash' }))
+    }).not.toThrow()
   })
 })
 
@@ -154,4 +197,21 @@ it.each([{ maxImageBytes: 1024 }, { requestImageMaxBytes: 1024, maxImageBytes: 1
 it('refuses a separate pi soft target at the configuration boundary', () => {
   expect(() => { assertServiceable(routeWith({ imageTargetBytes: 1024 })() as Options) })
     .toThrow(/imageTargetBytes is not configurable/)
+})
+
+describe('background OAuth refresh configuration', () => {
+  it('defaults background refresh on with a one-hour lead and five-minute interval', () => {
+    expect(Config({}).oauthRefresh).toEqual({ enabled: true, leadMs: 3_600_000, intervalMs: 300_000 })
+  })
+
+  it('keeps the timing defaults when only enablement is set', () => {
+    expect(Config({ oauthRefresh: { enabled: false } }).oauthRefresh)
+      .toEqual({ enabled: false, leadMs: 3_600_000, intervalMs: 300_000 })
+  })
+
+  it.each(['leadMs', 'intervalMs'] as const)('rejects an invalid %s', (field) => {
+    for (const value of [0, -1, 1.5, 2_147_483_648]) {
+      expect(() => Config({ oauthRefresh: { [field]: value } })).toThrow()
+    }
+  })
 })

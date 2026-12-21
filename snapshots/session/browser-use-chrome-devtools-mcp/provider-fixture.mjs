@@ -22,6 +22,8 @@ export async function apply(ctx) {
     return () => hooks.deregister()
   }, 'browser-fixture.executable')
   await ctx.plugin(provider, { mode: 'launch' })
+  // The provider's apply runs once its injected services settle, a turn after this plugin awaits.
+  await new Promise(resolve => setImmediate(resolve))
   if (!replaced) throw new Error('Chrome DevTools snapshot did not replace the upstream executable')
   ctx.on('agent/pre-step', async (_payload, next) => {
     if (await readFile(resolve('.dsh/browser-fixture.started'), 'utf8') !== 'chrome-devtools-mcp\n') {

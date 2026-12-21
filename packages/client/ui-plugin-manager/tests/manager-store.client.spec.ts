@@ -76,7 +76,7 @@ function deferred<T>() {
 
 /** A configuration ledger with nothing registered, as the page binds it beside the store. */
 const NO_CONFIG: HostObservable<ConfigLedger> = {
-  getSnapshot: () => ({ items: [], itemControls: new Set(), bundles: new Set(), rows: new Set(), sections: [] }),
+  getSnapshot: () => ({ items: [], shiguredo: [], itemControls: new Set(), bundles: new Set(), rows: new Set(), sections: [] }),
   subscribe: () => () => {},
 }
 

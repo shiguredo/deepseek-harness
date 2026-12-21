@@ -1,6 +1,7 @@
 /* Shared message IconActions row (user + assistant). Parent modules own
    layout offsets via the composed className. Row containers gate visibility
-   by recency through data-actions-reveal. */
+   by recency through data-actions-reveal. The message clock is a sibling line
+   above this row, so revealing the icons never moves it. */
 
 .actions {
   display: flex;
@@ -9,31 +10,50 @@
   height: calc(28px + var(--dsh-content-font-delta, 0px));
 }
 
-/* The user clock keeps the secondary tier. */
-.timeStart {
-  padding-right: 12px;
-  font-size: var(--dsh-content-font-size-secondary, 13px);
-  line-height: calc(24px + var(--dsh-content-font-delta, 0px));
-  color: var(--dsw-alias-label-tertiary);
-  white-space: nowrap;
-}
-
-/* Assistant-tail metadata keeps the smaller information size while sharing
-   the action icons' resting color. */
-.timeEnd {
-  font-size: calc(var(--dsh-content-font-size-secondary, 13px) - 1px);
-  line-height: calc(24px + var(--dsh-content-font-delta, 0px));
-  color: inherit;
-  white-space: nowrap;
-}
-
-.endInfo {
+.action {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  min-width: 0;
-  margin-left: 8px;
+  justify-content: center;
+  width: calc(28px + var(--dsh-content-font-delta, 0px));
+  height: calc(28px + var(--dsh-content-font-delta, 0px));
+  padding: 6px;
+  border: none;
+  border-radius: var(--dsw-radius-sm);
+  background: transparent;
   color: var(--dsw-alias-label-tertiary);
+  cursor: pointer;
+}
+
+/* Action glyphs follow the content font-size delta. */
+.action svg {
+  width: calc(15px + var(--dsh-content-font-delta, 0px));
+  height: calc(15px + var(--dsh-content-font-delta, 0px));
+}
+
+/* The assistant completion row gives its glyphs two extra pixels. */
+.actions[data-variant='assistant'] .action svg {
+  width: calc(17px + var(--dsh-content-font-delta, 0px));
+  height: calc(17px + var(--dsh-content-font-delta, 0px));
+}
+
+@media (hover: hover) {
+  .action:hover {
+    background: var(--dsw-alias-interactive-bg-hover);
+    color: var(--dsw-alias-label-secondary);
+  }
+}
+
+/* Unavailable stays focusable and hoverable so Tooltip can explain why. */
+.action[data-unavailable] {
+  cursor: default;
+  opacity: 0.4;
+}
+
+@media (hover: hover) {
+  .action[data-unavailable]:hover {
+    background: transparent;
+    color: var(--dsw-alias-label-tertiary);
+  }
 }
 
 /* Earlier user-authored flow rows and opted-in turn tails reveal the complete
@@ -64,52 +84,6 @@
      stopped without hovering the row first. */
   [data-actions-reveal='hover'] .actions:has([data-action-ongoing]) {
     opacity: 1;
-  }
-}
-
-.action {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: calc(28px + var(--dsh-content-font-delta, 0px));
-  height: calc(28px + var(--dsh-content-font-delta, 0px));
-  padding: 6px;
-  border: none;
-  border-radius: var(--dsw-radius-sm);
-  background: transparent;
-  color: var(--dsw-alias-label-tertiary);
-  cursor: pointer;
-}
-
-/* Action glyphs follow the content font-size delta. */
-.action svg {
-  width: calc(15px + var(--dsh-content-font-delta, 0px));
-  height: calc(15px + var(--dsh-content-font-delta, 0px));
-}
-
-.actions[data-clock='end'] .action svg {
-  flex: none;
-  width: calc(16px + var(--dsh-content-font-delta, 0px));
-  height: calc(16px + var(--dsh-content-font-delta, 0px));
-}
-
-@media (hover: hover) {
-  .action:hover {
-    background: var(--dsw-alias-interactive-bg-hover);
-    color: var(--dsw-alias-label-secondary);
-  }
-}
-
-/* Unavailable stays focusable and hoverable so Tooltip can explain why. */
-.action[data-unavailable] {
-  cursor: default;
-  opacity: 0.4;
-}
-
-@media (hover: hover) {
-  .action[data-unavailable]:hover {
-    background: transparent;
-    color: var(--dsw-alias-label-tertiary);
   }
 }
 

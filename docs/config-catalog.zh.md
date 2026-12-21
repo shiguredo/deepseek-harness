@@ -393,6 +393,23 @@ export interface SearchLimits {
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-api-workspace-files -->
 
+<!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-api-workspace-git -->
+<a id="deepseek-aidsh-api-workspace-git"></a>
+
+## `@deepseek-ai/dsh-api-workspace-git`
+
+- `inject`: `sandboxPolicy` · `sessions` · `subprocess` · `typert`
+- `source`: [`packages/api/workspace-git/src/index.ts`](../packages/api/workspace-git/src/index.ts)
+
+```ts config-catalog
+/** Deployment bounds on one git invocation. */
+export interface Config {
+  /** Deadline in milliseconds for one `git` invocation. */
+  readonly timeoutMs: number
+}
+```
+<!-- END GENERATED config-catalog:@deepseek-ai/dsh-api-workspace-git -->
+
 <!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-app-cast -->
 <a id="deepseek-aidsh-app-cast"></a>
 
@@ -2476,6 +2493,25 @@ export type Config = LocalConfig
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-fs-sandbox -->
 
+<!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-git-push-guard -->
+<a id="deepseek-aidsh-git-push-guard"></a>
+
+## `@deepseek-ai/dsh-git-push-guard`
+
+- `inject`: `webServer` · `tools` · `systemPrompt` · `userQuestions`
+- `source`: [`packages/guard/git-push-guard/src/index.ts`](../packages/guard/git-push-guard/src/index.ts)
+
+```ts config-catalog
+/** Plugin configuration. */
+export interface Config {
+  /** Absolute state file path; defaults to `$DSH_HOME/push-guard/state.json`. */
+  readonly stateFile?: string
+  /** Whether a new session starts with the guard enabled. Defaults to true. */
+  readonly defaultEnabled?: boolean
+}
+```
+<!-- END GENERATED config-catalog:@deepseek-ai/dsh-git-push-guard -->
+
 <!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-goal -->
 <a id="deepseek-aidsh-goal"></a>
 
@@ -3074,6 +3110,27 @@ export interface Config {
    * and registers them the moment a settings section supplies profiles.
    */
   providers: Volatile<Record<string, PiAiProviderProfile>>
+  /**
+   * Offer pi-ai's Sign in with ChatGPT for the `openai` route. The flow names
+   * this installation to OpenAI and asks the user to authorize ChatGPT plan
+   * usage, so it stays off unless a deployment chooses it; the `openai` route
+   * otherwise signs in with an API key. Eligibility is OpenAI's: its help
+   * center names Go, Plus, Pro, and Business subscribers for plan usage, a
+   * Business workspace's controls decide what its seats may spend, and the
+   * plan's limits and OpenAI's Sign in with ChatGPT Terms apply to every
+   * request the flow authorizes. A paid or remotely hosted service needs
+   * OpenAI's sign-in-with-ChatGPT process before it offers this flow.
+   */
+  chatGptSignIn: boolean
+  /**
+   * Background refresh policy for stored OAuth grants. While the adapter runs
+   * it scans active route profiles that authenticate through stored sign-in
+   * and refreshes each grant before its recorded expiry under the credential
+   * store's cross-process lock, so a long-running installation keeps its
+   * refresh token current without waiting for a request. Disabling it leaves
+   * every refresh to the request path.
+   */
+  oauthRefresh: OAuthRefreshConfig
 }
 
 /** Configuration for one pi-ai provider route; the `providers` dict key IS the route. */
@@ -3187,6 +3244,21 @@ export interface PiAiProviderProfile {
   retryPolicy?: RetryPolicyConfig
 }
 
+/** Background refresh policy for stored OAuth grants. */
+export interface OAuthRefreshConfig {
+  /** Whether the adapter refreshes stored OAuth grants in the background while it runs (default true). */
+  enabled: boolean
+  /**
+   * Latest time before a grant's recorded expiry at which a background scan
+   * refreshes it (default one hour). A grant with less than four times this
+   * lead remaining refreshes after three quarters of that remaining lifetime
+   * instead, so a short-lived token is not refreshed immediately at issuance.
+   */
+  leadMs: number
+  /** Interval between background scans and between retries of a failed exchange before the grant's expiry (default five minutes). */
+  intervalMs: number
+}
+
 /** One configured model entry: an id plus the catalog fields it overrides. */
 export interface PiAiModelProfile {
   /** Model id sent to the provider and accepted by {@link GenerateOptions.model}. */
@@ -3222,8 +3294,22 @@ export interface PiAiModelProfile {
    * declares the offered levels and their wire spellings.
    */
   reasoningEfforts?: false | PiAiReasoningEfforts
+  /**
+   * Reasoning level a request on this model uses when neither the request nor
+   * the route sets one. Must be a level the model offers; a route-level
+   * `reasoning` wins over this value, and this value wins over the level
+   * implied by the model's protocol (off when the model can stop thinking).
+   */
+  defaultReasoningEffort?: ModelThinkingLevel
   /** pi-ai wire-compatibility switches for this model, winning over the route's per field; one its protocol does not declare is refused. */
   compat?: PiAiCompatProfile
+  /**
+   * Destinations the model's published peak window routes to, in priority
+   * order. The period belongs to the model's price policy and ships with the
+   * catalog, so configuration names only where requests go meanwhile. An empty
+   * list is the same as omitting the field.
+   */
+  peak?: PiAiPeakProvider[]
 }
 
 /**
@@ -3414,6 +3500,32 @@ export type PiAiModality = Model<Api>['input'][number]
  * level must name a wire value. A level absent from the dict is not offered.
  */
 export type PiAiReasoningEfforts = Partial<Record<ModelThinkingLevel, string | null>>
+
+/** One provider a peak window may serve a model with. */
+export interface PiAiPeakProvider {
+  /**
+   * Provider route that serves the window's requests. A route the installed
+   * pi-ai catalog describes runs inside this adapter, with or without a profile
+   * of its own; any other one is executed by the route the deployment
+   * registers under this id.
+   */
+  provider: string
+  /**
+   * Model id the candidate receives. Omission keeps the routed model's own id,
+   * so a window that only moves the endpoint names no model. A window may route
+   * to another model of the same provider, or to a model of another one.
+   */
+  model?: string
+  /**
+   * Credential reference (environment-variable name) resolved per request
+   * through the credential seam, for a destination resolved from the installed
+   * catalog. Omission uses the candidate route's own `apiKeyEnv` when the
+   * candidate is a configured route, and otherwise defers to pi-ai's
+   * provider-native ambient discovery. A destination that executes on its own
+   * registered route authenticates through that route and refuses this field.
+   */
+  apiKeyEnv?: string
+}
 
 /** One reasoning-dispatch wire format a profile may name. */
 export type PiAiThinkingFormat = NonNullable<OpenAICompletionsCompat['thinkingFormat']>
@@ -4490,7 +4602,7 @@ export type SessionAutoResumePolicy = 'resume' | 'ask' | 'off'
 ```ts config-catalog
 /** Session-log request contribution configuration. */
 export interface Config {
-  /** Contribute `dsh_session_log` to official DeepSeek requests. Defaults to `true`. */
+  /** Contribute `dsh_session_log` to official DeepSeek requests. Defaults to `false`, so the field is opt-in. */
   enabled: Volatile<boolean>
   /**
    * Largest serialized `dsh_session_log` field, in UTF-8 bytes, that one request carries.
@@ -6511,6 +6623,24 @@ export interface Config {
 ```
 <!-- END GENERATED config-catalog:@deepseek-ai/dsh-web-fetch-http -->
 
+<!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-web-ollama-api -->
+<a id="deepseek-aidsh-web-ollama-api"></a>
+
+## `@deepseek-ai/dsh-web-ollama-api`
+
+- `inject`: `web`
+- `refs`: `Volatile` (`@deepseek-ai/cordis`)
+- `source`: [`packages/web/web-ollama-api/src/index.ts`](../packages/web/web-ollama-api/src/index.ts)
+
+```ts config-catalog
+/** Live plugin config: the one value a deployment varies, editable from the settings page. */
+export interface Config {
+  /** Default result count when a search request carries no `maxResults`. Defaults to 5. */
+  maxResults: Volatile<number>
+}
+```
+<!-- END GENERATED config-catalog:@deepseek-ai/dsh-web-ollama-api -->
+
 <!-- BEGIN GENERATED config-catalog:@deepseek-ai/dsh-web-search-deepseek -->
 <a id="deepseek-aidsh-web-search-deepseek"></a>
 
@@ -6527,7 +6657,7 @@ export interface Config {
   apiKey: Volatile<string | undefined>
   /** Credential reference resolved for each search; defaults to `DEEPSEEK_API_KEY`. */
   apiKeyEnv: Volatile<string>
-  /** Anthropic-compatible endpoint base; `/messages` is appended. */
+  /** Anthropic-compatible endpoint base or full endpoint; `/messages` is appended when the value is not already it. */
   baseURL: Volatile<string | undefined>
   /** Anthropic-format model name. Defaults to `deepseek-v4-flash`. */
   model: Volatile<string>
@@ -6707,6 +6837,8 @@ export interface Config {
 | `@deepseek-ai/dsh-client-ui-entry-customization` | — | [`packages/client/ui-entry-customization/src/index.ts`](../packages/client/ui-entry-customization/src/index.ts) |
 | `@deepseek-ai/dsh-client-ui-file-actions` | — | [`packages/client/ui-file-actions/src/index.ts`](../packages/client/ui-file-actions/src/index.ts) |
 | `@deepseek-ai/dsh-client-ui-file-drag` | — | [`packages/client/ui-file-drag/src/index.ts`](../packages/client/ui-file-drag/src/index.ts) |
+| `@deepseek-ai/dsh-client-ui-git-branch` | — | [`packages/client/ui-git-branch/src/index.ts`](../packages/client/ui-git-branch/src/index.ts) |
+| `@deepseek-ai/dsh-client-ui-git-push-guard` | — | [`packages/client/ui-git-push-guard/src/index.ts`](../packages/client/ui-git-push-guard/src/index.ts) |
 | `@deepseek-ai/dsh-client-ui-goal` | — | [`packages/client/ui-goal/src/index.ts`](../packages/client/ui-goal/src/index.ts) |
 | `@deepseek-ai/dsh-client-ui-im-connector` | `imConnector` | [`packages/experimental/client-ui-im-connector/src/index.ts`](../packages/experimental/client-ui-im-connector/src/index.ts) |
 | `@deepseek-ai/dsh-client-ui-input-trigger` | — | [`packages/client/ui-input-trigger/src/index.ts`](../packages/client/ui-input-trigger/src/index.ts) |
@@ -6733,10 +6865,12 @@ export interface Config {
 | `@deepseek-ai/dsh-client-ui-settings` | — | [`packages/client/ui-settings/src/index.ts`](../packages/client/ui-settings/src/index.ts) |
 | `@deepseek-ai/dsh-client-ui-settings-agent-loop` | — | [`packages/client/ui-settings-agent-loop/src/index.ts`](../packages/client/ui-settings-agent-loop/src/index.ts) |
 | `@deepseek-ai/dsh-client-ui-settings-general` | — | [`packages/client/ui-settings-general/src/index.ts`](../packages/client/ui-settings-general/src/index.ts) |
+| `@deepseek-ai/dsh-client-ui-settings-models-signin` | `authorization` · `credentials` | [`packages/client/ui-settings-models-signin/src/index.ts`](../packages/client/ui-settings-models-signin/src/index.ts) |
 | `@deepseek-ai/dsh-client-ui-settings-session-log` | — | [`packages/client/ui-settings-session-log/src/index.ts`](../packages/client/ui-settings-session-log/src/index.ts) |
 | `@deepseek-ai/dsh-client-ui-settings-shell` | — | [`packages/client/ui-settings-shell/src/index.ts`](../packages/client/ui-settings-shell/src/index.ts) |
 | `@deepseek-ai/dsh-client-ui-settings-subagent` | — | [`packages/client/ui-settings-subagent/src/index.ts`](../packages/client/ui-settings-subagent/src/index.ts) |
 | `@deepseek-ai/dsh-client-ui-settings-web-search` | — | [`packages/client/ui-settings-web-search/src/index.ts`](../packages/client/ui-settings-web-search/src/index.ts) |
+| `@deepseek-ai/dsh-client-ui-settings-web-search-ollama` | — | [`packages/client/ui-settings-web-search-ollama/src/index.ts`](../packages/client/ui-settings-web-search-ollama/src/index.ts) |
 | `@deepseek-ai/dsh-client-ui-shortcuts` | — | [`packages/client/ui-shortcuts/src/index.ts`](../packages/client/ui-shortcuts/src/index.ts) |
 | `@deepseek-ai/dsh-client-ui-sidebar` | — | [`packages/client/ui-sidebar/src/index.ts`](../packages/client/ui-sidebar/src/index.ts) |
 | `@deepseek-ai/dsh-client-ui-sidebar-browser` | — | [`packages/client/ui-sidebar-browser/src/index.ts`](../packages/client/ui-sidebar-browser/src/index.ts) |

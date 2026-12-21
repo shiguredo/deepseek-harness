@@ -16,7 +16,9 @@ With a key saved and the default endpoint, DeepSeek's models follow the list the
 
 ## Add a third-party provider
 
-Choose **Add model provider**. The card opens on **Third-party model provider**: pick a provider dsh ships with — the list shows provider ids such as `anthropic`, `openai`, `moonshotai` for Kimi, or `zai` for GLM — enter its API key, and save. The installed catalog supplies the endpoint, protocol, and model list.
+Choose **Add model provider**. The card opens on **Third-party model provider**: pick a provider dsh ships with — the list shows provider ids such as `anthropic`, `openai`, `moonshotai` for Kimi, `zai` for GLM, `ollama-cloud` for Ollama Cloud, `akamai` for Akamai Inference, or `fireworks-nexus` for Fireworks Nexus — enter its API key, and save. The installed catalog, the routes this build bundles, or a route this build derives supplies the endpoint, protocol, and model list.
+
+**Fireworks Nexus** (`fireworks-nexus`) is a separate provider from `fireworks`. It uses the short model ids and limits recorded from the Nexus model listing. Nexus Auto, selected DeepSeek aliases and 1017 snapshots, and spot- or flex-serving routers are omitted. Save the Nexus key under its own reference, `FIREWORKS_NEXUS_API_KEY`, so `fireworks` can keep `FIREWORKS_API_KEY`. The list is a build-time snapshot, not a live fetch.
 
 The authentication **?** explains saved-credential priority and environment fallbacks. Leave the key blank to use a saved credential or try the listed environment variables. A green hint identifies a detected environment variable. A yellow hint means no credential variable was detected; enter an API key or configure the listed variable. An unconfirmed hint means the status read failed. Detection does not validate the credential or test the connection. Provider-managed credential files, including AWS profiles and Google application-default credentials, are outside this check. Providers without native key authentication, such as `openai-codex`, show no key field unless the profile explicitly names a credential reference.
 
@@ -34,9 +36,9 @@ The Provider ID is permanent because requests, saved sessions, model defaults, a
 
 ### Discover models
 
-Under **Models**, choose **Fetch available models** to ask the endpoint which models it serves. The request uses the base URL, protocol, and key currently in the form, or a saved provider's stored key, and the reply opens a searchable picker: models already in the list start ticked, so search, tick the models to add, untick the ones to remove, and choose **Update list**. Configured models the endpoint does not list stay. Nothing is stored until you save or create the provider.
+Under **Models**, choose **Fetch available models** to ask the endpoint which models it serves. The request uses the base URL, protocol, and key currently in the form, or a saved provider's stored key, and the reply opens a searchable picker: each row shows the model's display name where the provider supplies one, with its exact id beneath it, or the id alone; models already in the list start ticked, so search, tick the models to add, untick the ones to remove, and choose **Update list**. Configured models the endpoint does not list stay. Nothing is stored until you save or create the provider.
 
-Discovery reads the listing formats common gateways publish, but not every endpoint answers in one of them, so treat it as a convenience rather than a guarantee: when it fails or lists nothing, add the model ids by hand and they work just the same. A built-in provider is always answered from the installed catalog, even when its base URL points at a gateway, so fetch through a custom provider to see what the gateway really serves.
+Discovery reads the listing formats common gateways publish, but not every endpoint answers in one of them, so treat it as a convenience rather than a guarantee: when it fails or lists nothing, add the model ids by hand and they work just the same. A built-in provider is always answered from the installed or bundled catalog, even when its base URL points at a gateway, so fetch through a custom provider to see what the gateway really serves.
 
 ## Select a model
 
@@ -149,7 +151,7 @@ A model that needs a newer DeepSeek Harness fails with `CLIENT_UPGRADE_REQUIRED`
 
 The model picker offers an **Effort** menu for a model that declares reasoning levels. A built-in provider's models inherit their levels from the installed catalog, and DeepSeek's models keep the adapter's levels. A model you enter by hand declares none until you add them, so until then the Effort entry does not appear in the menu and the endpoint's own default decides whether the model thinks.
 
-On a built-in or custom model API provider, declare the levels in **Settings → Models**: edit the provider, expand the model's **Model options**, and turn on **Reasoning levels**. The rows start with low, medium, and high; add an off row only for a model that can turn reasoning off. Each row pairs a level with the **API value** sent for it, which defaults to the level name; change it only where the model provider's API documentation spells the level differently. The off row's API value is optional: leave it empty unless the endpoint needs a value to turn reasoning off, such as `none`. Add or delete rows to match what the endpoint supports, keep at least one level besides off, and save. A custom provider on the Gemini API protocol accepts only minimal, low, medium, high, and xhigh, each sent under its own name, and no off. Levels declared for a built-in provider's model replace the ones it inherits. Turning the switch off removes the declaration, and a built-in provider's model then inherits its levels again.
+On a built-in or custom model API provider, declare the levels in **Settings → Models**: edit the provider, expand the model's **Model options**, and turn on **Reasoning levels**. The **Default effort** select in the same group sets the model's `defaultReasoningEffort`: **Not set** leaves the route's `reasoning` setting or the implied Off in charge, and the offered choices are the levels the model declares or, for a built-in model whose levels come from the installed catalog, every schema level. The rows start with low, medium, and high; add an off row only for a model that can turn reasoning off. Each row pairs a level with the **API value** sent for it, which defaults to the level name; change it only where the model provider's API documentation spells the level differently. The off row's API value is optional: leave it empty unless the endpoint needs a value to turn reasoning off, such as `none`. Add or delete rows to match what the endpoint supports, keep at least one level besides off, and save. A custom provider on the Gemini API protocol accepts only minimal, low, medium, high, and xhigh, each sent under its own name, and no off. Levels declared for a built-in provider's model replace the ones it inherits. Turning the switch off removes the declaration, and a built-in provider's model then inherits its levels again.
 
 The page writes `reasoningEfforts` in `$DSH_HOME/profiles/<profile>/cordis.patch.yml`, where you can also declare the levels directly:
 
@@ -161,16 +163,16 @@ The page writes `reasoningEfforts` in `$DSH_HOME/profiles/<profile>/cordis.patch
         apiKeyEnv: GATEWAY_API_KEY
         api: openai-completions
         baseURL: https://gateway.example/v1
-        reasoning: high
         models:
           - id: my-reasoner
+            defaultReasoningEffort: high
             reasoningEfforts:
               off:
               high: high
               max: max
 ```
 
-Each key is a level the menu offers, and its value is the spelling sent on the wire as `reasoning_effort`, so `max: xhigh` renames a level for a gateway with its own vocabulary. Declare `off` only for a model that can turn reasoning off; it is the one level whose value may stay empty. The route's `reasoning` is the level used while a session has picked none. Without it, a model that declares `off` starts at off, and any other model has no starting level. Choosing an effort in the picker saves it, with the model, as the default for new sessions.
+Each key is a level the menu offers, and its value is the spelling sent on the wire as `reasoning_effort`, so `max: xhigh` renames a level for a gateway with its own vocabulary. Declare `off` only for a model that can turn reasoning off; it is the one level whose value may stay empty. Set `defaultReasoningEffort` on a `models` entry or `modelOverrides` value to choose that model's starting level when a request names none; it must be one of the levels the resolved model offers. The route's `reasoning` wins over the model default. Without either, a model that declares `off` starts at off, and any other model has no starting level. Choosing an effort in the picker saves it, with the model, as the default for new sessions.
 
 What an empty `off` sends depends on the route's API protocol: `openai-responses` sends `reasoning.effort: "none"`, `anthropic-messages` sends `thinking: {type: disabled}`, and `openai-completions` sends nothing, which only stops a model that thinks on request. On the two OpenAI protocols an `off` given a value sends that value instead. A model that rejects the instruction fails every request that selects off or names no effort, so remove `off` from it. Without `off`, a request that names no effort carries no reasoning parameter on `openai-responses`, `anthropic-messages`, and `openai-completions`, which leaves the level to the endpoint. The exceptions are the `zai`, `qwen`, and `qwen-chat-template` values of `compat.thinkingFormat` and the Gemini protocol, which send their own off or lowest-level field whether or not `off` is declared. On `openai-completions`, a model that thinks unless told not to — DeepSeek V4 behind an OpenAI-compatible gateway, for example — needs `compat.thinkingFormat: deepseek`, which makes `off` send `thinking: {type: disabled}` and every other level send `thinking: {type: enabled}` beside the effort:
 
@@ -248,6 +250,14 @@ A deployment can supply providers to every profile on a machine by writing provi
 ```
 
 The Models page lists such a provider beside your own and opens it with the settings the deployment gave it. It cannot be deleted there. You can enter your own API key for it; a change to any other field is refused when you save, because the deployment's file holds that provider. Your own providers stay in your profile's file and are not affected when the deployment replaces its file. A provider ID selects one configuration, so when both files use the same ID the deployment's row is in effect, your provider of that ID is not shown, and it serves again once the deployment removes its row. A deployment that offers a vendor you may also configure yourself gives its row an ID of its own and a display name. Only an ID that names a built-in provider takes that provider's address and models; any other ID declares `api`, `baseURL`, and `models`, as in the example.
+
+### Peak-hour routing
+
+Some providers bill a model at a higher rate during published peak hours. Ollama Cloud charges twice its off-peak rate for `deepseek-v4.1-flash:1017` and `deepseek-v4-pro:0813` from 12:00 to 18:00 UTC on weekdays. For those models **Settings → Models** offers **Peak routing** under **Customized settings**: choose a destination provider and model, and requests use the destination during that window and the routed model the rest of the time.
+
+The window is the provider's price policy rather than a setting. It ships with the model's catalog entry, so the page states the hours instead of offering time fields, and a period written into `cordis.patch.yml` is ignored in favor of it. Weekends are off-peak all day in UTC, so the window never covers one.
+
+The destination comes from the installed catalog, so it authenticates with its own credential: a destination that is also a configured provider keeps that provider's credential, and one only the catalog describes resolves its own API key from the environment. Requests inside the window go to the destination with no fallback, so a missing destination credential fails those requests rather than reverting to the routed provider.
 
 ## Troubleshooting
 

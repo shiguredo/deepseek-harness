@@ -6,8 +6,8 @@
   - button "取消全选"
   - list:
     - listitem:
-      - checkbox "DeepSeek-Flash" [checked]
-      - text: DeepSeek-Flash
+      - checkbox "DeepSeek V4.1 Flash 1214 DeepSeek-Flash" [checked]
+      - text: DeepSeek V4.1 Flash 1214 DeepSeek-Flash
     - listitem:
       - checkbox "MiniMax-M2.7" [checked]
       - text: MiniMax-M2.7

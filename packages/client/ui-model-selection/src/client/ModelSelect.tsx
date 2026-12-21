@@ -1,7 +1,9 @@
 /**
- * Shares the Session's model directory with /model (Figma 496:26454). Search keeps keyboard focus while
- * arrows move the highlight. On mobile, focus search only after explicit input. Report failed selections
- * in a toast and offer catalog retries inside the menu.
+ * Shares the Session's model directory with /model (Figma 496:26454). The root menu lists the current provider
+ * above Model and Effort, and the trigger leads with the provider when the catalog names it or with the
+ * provider serving an active routing window as automatic. Search keeps keyboard focus while arrows move the
+ * highlight. On mobile, focus search only after explicit input. Report failed selections in a toast and
+ * offer catalog retries inside the menu.
  * @see [Model and effort](../../README.md#model-and-effort)
  */
 import { MenuGroup, MenuSurface, observeStickyMenuGroups } from '@deepseek-ai/dsh-client-ui-primitives/client'
@@ -24,6 +26,7 @@ import type { ModelLabelOwner, ModelMenuControls, ModelMenuPaneRef, ModelSelectI
 import css from './ModelSelect.module.css'
 import { TextSearchIndex } from '@deepseek-ai/dsh-util-text-search'
 import { pickerGroups } from './provider-order.ts'
+import { activeRoutingWindow, type ModelRouting } from './routing.ts'
 
 /** Which pane the dropdown shows: the root menu, one drilled-in list, or a plugin-owned detail pane. */
 type Pane =
@@ -48,6 +51,24 @@ interface EffortChoice {
   key: string
   effort: string | undefined
   label: string
+}
+
+/**
+ * Re-render the routing indicator at its boundaries. The interval runs only
+ * while the current model advertises routing, so a selector without one keeps
+ * its ordinary render behavior.
+ * @param enabled - whether the current model declares routing windows.
+ * @returns the instant the indicator should be evaluated at.
+ */
+function useRoutingClock(enabled: boolean): number {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    if (!enabled) return
+    setNow(Date.now())
+    const timer = setInterval(() => { setNow(Date.now()) }, 60_000)
+    return () => { clearInterval(timer) }
+  }, [enabled])
+  return now
 }
 
 /**
@@ -113,6 +134,9 @@ export function ModelSelect(
     ? -1
     : choices.findIndex(c => c.group.id === state.current?.provider && c.model.id === state.current.model)
   const currentChoice = choices[selectedIndex]
+  const routing: ModelRouting | undefined = currentChoice?.model.routing
+  const routingNow = useRoutingClock(routing !== undefined)
+  const activeRoute = routing === undefined ? undefined : activeRoutingWindow(routing, routingNow)
   const reasoning = currentChoice?.model.reasoning
   const effectiveEffort = state.current?.reasoningEffort ?? reasoning?.defaultEffort
   const effortLabel = currentChoice === undefined
@@ -418,20 +442,35 @@ export function ModelSelect(
     submit(selection)
   }
 
+  /** Provider display name; the account route owns localized copy. */
+  const providerName = (provider: { readonly id: string; readonly name: string }): string =>
+    provider.id === 'deepseek-account' ? t('provider.account') : provider.name
   const waiting = currentChoice === undefined && state.status === 'loading'
   const modelLabel = waiting
     ? t('trigger.loading')
     : currentChoice?.model.name
       ?? t('trigger.fallback')
+  // The trigger leads the model with its provider whenever the catalog still
+  // names it; a selection the catalog no longer resolves keeps the plain
+  // fallback and hides the root pane's provider row.
+  // A routed model names the provider serving the active window and marks it
+  // automatic; outside every window the catalog provider stands unchanged.
+  const providerLabel = currentChoice === undefined
+    ? undefined
+    : activeRoute === undefined
+      ? providerName(currentChoice.group)
+      : `${groups.find(group => group.id === activeRoute.provider)?.name ?? activeRoute.provider} (${t('trigger.routing')})`
+  const modelValue = providerLabel === undefined ? modelLabel : `${providerLabel} · ${modelLabel}`
   const showTeam = teamEnabled && !waiting
   const modelsIcon = <IconDataOutlineRegular size={16} />
-  const triggerLabel = effortLabel === undefined ? modelLabel : `${modelLabel} · ${effortLabel}`
+  const triggerLabel = effortLabel === undefined ? modelValue : `${modelValue} · ${effortLabel}`
   const triggerDescription = showTeam ? `${triggerLabel} · ${t('trigger.team')}` : triggerLabel
   let triggerAria: string
   if (waiting) triggerAria = modelLabel
   else if (currentChoice === undefined) triggerAria = showTeam ? triggerDescription : t('trigger.selectAria')
-  else if (showTeam || effortLabel === undefined) triggerAria = t('trigger.aria', { model: triggerDescription })
-  else triggerAria = t('trigger.ariaEffort', { model: modelLabel, effort: effortLabel })
+  else if (showTeam) triggerAria = t('trigger.aria', { model: triggerDescription })
+  else if (effortLabel === undefined) triggerAria = t('trigger.aria', { model: modelValue })
+  else triggerAria = t('trigger.ariaEffort', { model: modelValue, effort: effortLabel })
   const renderModelLabel = (
     provider: ModelLabelOwner['provider'], model: ModelLabelOwner['model'],
     placement: ModelLabelOwner['placement'], selected: boolean,
@@ -505,6 +544,11 @@ export function ModelSelect(
             ? renderSlot('conversation.input.model.teamIcon', { size: 16 }, { fallback: modelsIcon })
             : modelsIcon}
         </span>
+        {providerLabel !== undefined && (
+          <span className={clsx(css.triggerProvider, activeRoute !== undefined && css.triggerProviderRouted)}>
+            {`${providerLabel} · `}
+          </span>
+        )}
         <span className={css.triggerLabel}>
           {currentChoice === undefined ? modelLabel : renderModelLabel(currentChoice.group.provider, currentChoice.model, 'trigger', true)}
         </span>
@@ -533,6 +577,12 @@ export function ModelSelect(
         >
           {pane.kind === 'root' && (
             <>
+              {providerLabel !== undefined && (
+                <div className={clsx(css.cell, css.cellStatic)}>
+                  <span className={css.cellLabel}>{t('menu.provider')}</span>
+                  <span className={css.cellValue}>{providerLabel}</span>
+                </div>
+              )}
               <button ref={itemRef()} type="button" role="menuitem" className={css.cell} onClick={() => { drill(MODEL_PANE) }}>
                 <span className={css.cellLabel}>{t('menu.model')}</span>
                 <span className={css.cellValue}>
@@ -547,7 +597,7 @@ export function ModelSelect(
                   <IconChevronRightOutlineRegular className={css.cellChevron} />
                 </button>
               )}
-              {renderSlot('conversation.input.model.options', { ...controls, openPane: (pane) => { drill({ kind: 'detail', pane }) } })}
+              {renderSlot('conversation.input.model.options', { ...controls, current: state.current, openPane: (pane) => { drill({ kind: 'detail', pane }) } })}
             </>
           )}
 
@@ -593,7 +643,7 @@ export function ModelSelect(
               )}
               {state.failures.map(failure => (
                 <div className={css.warning} key={failure.id}>
-                  <span>{t('warning.groupLoad', { name: failure.id === 'deepseek-account' ? t('provider.account') : failure.name, message: failure.message })}</span>
+                  <span>{t('warning.groupLoad', { name: providerName(failure), message: failure.message })}</span>
                   <button type="button" className={css.retry} onClick={reload}>{t('retry')}</button>
                 </div>
               ))}

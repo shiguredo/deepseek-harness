@@ -447,7 +447,10 @@ export function apply(ctx: ClientContext): void {
           binding.ctx.get('conversation')?.input.requestDraftInitialization(binding, { prompt: text, whenDraftExists: 'append' })
         },
       }),
-      children: { 'conversation.plan-review.actions': { kind: 'list', scope: 'session' } },
+      children: {
+        'conversation.plan-review.actions': { kind: 'list', scope: 'session' },
+        'conversation.question.header.lead': { kind: 'list', scope: 'session' },
+      },
     },
     QuestionComposer,
   ))

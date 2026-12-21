@@ -107,7 +107,7 @@ function subjectOf(owner: unknown): PluginsSubject | undefined {
   return typeof owner === 'object' && owner !== null && 'subject' in owner ? (owner as PluginDetailProps).subject : undefined
 }
 
-const NO_CONFIG: ConfigLedger = { items: [], itemControls: new Set(), bundles: new Set(), rows: new Set(), sections: [] }
+const NO_CONFIG: ConfigLedger = { items: [], shiguredo: [], itemControls: new Set(), bundles: new Set(), rows: new Set(), sections: [] }
 
 function renderTab(
   state: Partial<PluginManagerState> = {}, config: Partial<ConfigLedger> = {},

@@ -5,7 +5,7 @@ import { AuxiliaryModel } from '@deepseek-ai/dsh-auxiliary-model'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import LlmRuntime, { LlmAdapter, type ReasoningEffortId } from '@deepseek-ai/dsh-llm'
 import type {
-  GenerateOptions, LlmModelInfo, LlmModelReasoningInfo, LlmProviderInfo, LlmResolvedModelInfo, StreamChunk,
+  GenerateOptions, LlmModelInfo, LlmModelReasoningInfo, LlmModelRouting, LlmProviderInfo, LlmResolvedModelInfo, StreamChunk,
 } from '@deepseek-ai/dsh-llm'
 import { ModelController } from '../src/models.ts'
 import { configurationFixture } from '../../../settings/settings/tests/configuration-fixture.ts'
@@ -17,6 +17,7 @@ class CatalogAdapter extends LlmAdapter {
     private readonly models: readonly LlmModelInfo[] | Error,
     private readonly reasoning?: LlmModelReasoningInfo,
     private readonly exactError?: Error,
+    private readonly routing?: LlmModelRouting,
   ) {
     super()
   }
@@ -34,6 +35,7 @@ class CatalogAdapter extends LlmAdapter {
     return Promise.resolve({
       provider, id: model, name: model,
       ...this.reasoning === undefined ? {} : { reasoning: this.reasoning },
+      ...this.routing === undefined ? {} : { routing: this.routing },
     })
   }
 
@@ -87,6 +89,23 @@ async function bootConfigured(credentials: object) {
 }
 
 describe('models catalog', () => {
+  it('carries a model routing declaration into the catalog', async () => {
+    const { ctx, models } = await boot()
+    const routing: LlmModelRouting = {
+      windows: [{ from: '21:00', to: '03:00', timeZone: 'Asia/Tokyo', provider: 'opencode-go' }],
+    }
+    ctx.llm.registerAdapter(['windowed'], new CatalogAdapter('Windowed', [
+      { provider: 'windowed', id: 'windowed-model', name: 'Windowed Model' },
+    ], undefined, undefined, routing))
+    try {
+      const catalog = await models.catalog()
+      expect(catalog.groups).toEqual([
+        { id: 'windowed', name: 'Windowed', models: [{ id: 'windowed-model', name: 'Windowed Model', routing }] },
+      ])
+      expect(catalog.routableProviders).toEqual(['windowed'])
+    } finally { await ctx.fiber.dispose() }
+  })
+
   it('lists active auxiliary tasks only while the optional service is available', async () => {
     const { ctx, models } = await boot()
     try {

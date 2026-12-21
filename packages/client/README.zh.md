@@ -65,6 +65,8 @@ kind: "package-group"
 | [`ui-workspace/`](ui-workspace/README.zh.md) | 提供工作区选择与创建界面 | — |
 | [`ui-conversation/`](ui-conversation/README.zh.md) | 展示当前对话及其输入界面 | — |
 | [`ui-chat/`](ui-chat/README.zh.md) | 投影并渲染 Chat 对话 target | — |
+| [`ui-git-branch/`](ui-git-branch/README.zh.md) | 在 composer dock 中显示当前 Session 工作区检出的 git 分支 | — |
+| [`ui-git-push-guard/`](ui-git-push-guard/README.zh.md) | 在执行智能体发起的 `git push` 前请求用户确认，提供 Session 芯片以及为新 Session 设置默认值的时雨堂内置插件设置卡片 | — |
 | [`ui-approval/`](ui-approval/README.zh.md) | 展示批准请求并返回用户决策 | — |
 | [`ui-tool/`](ui-tool/README.zh.md) | 编排工具调用树与按工具键控的视图 | — |
 | [`ui-goal/`](ui-goal/README.zh.md) | 展示与管理当前目标 | — |
@@ -89,11 +91,13 @@ kind: "package-group"
 | [`ui-settings-account/`](ui-settings-account/README.zh.md) | 账号设置页：DeepSeek 登录、Platform 退出与计费入口 | `ctx.accountUi`, `ctx.accountSignIn` |
 | [`ui-account-notifications/`](ui-account-notifications/README.zh.md) | 在账号菜单上方展示服务端下发的账号通知并刷新本地化内容 | — |
 | [`ui-settings-models/`](ui-settings-models/README.zh.md) | 提供模型提供方配置与 DeepSeek 引导 | — |
+| [`ui-settings-models-signin/`](ui-settings-models-signin/README.zh.md) | 提供模型页上的提供方账号登录区块 | — |
 | [`ui-settings-shell/`](ui-settings-shell/README.zh.md) | 在插件页提供终端设置页 | — |
 | [`ui-settings-agent-loop/`](ui-settings-agent-loop/README.zh.md) | 在插件页提供 Agent 循环设置页 | — |
 | [`ui-settings-session-log/`](ui-settings-session-log/README.zh.md) | 在通用设置中控制随 API 上传会话日志 | — |
 | [`ui-settings-subagent/`](ui-settings-subagent/README.zh.md) | 在插件页提供子智能体设置页 | — |
 | [`ui-settings-web-search/`](ui-settings-web-search/README.zh.md) | 在插件页提供网页搜索与获取设置页 | — |
+| [`ui-settings-web-search-ollama/`](ui-settings-web-search-ollama/README.zh.md) | 在插件页提供 Ollama Cloud 搜索设置页 | — |
 | [`ui-plugin-manager/`](ui-plugin-manager/README.zh.md) | 贡献侧栏的“插件”面板：安装、启用、停用、重试与组合已安装的包 | — |
 | [`ui-connector-account/`](ui-connector-account/README.zh.md) | 保存连接器插件在 Host 上注册的账号，并在插件页显示每个插件包的账号区块、标签、开启引导、确认和提示 | `ctx.connectorAccounts` |
 | [`ui-entry-customization/`](ui-entry-customization/README.zh.md) | 添加分区域的“更多”菜单，固定或收起插件入口，并开始创建插件的草稿 | — |

@@ -33,7 +33,7 @@ import { localizedValues, TextSearchIndex } from '@deepseek-ai/dsh-util-text-sea
 import type {} from '@deepseek-ai/dsh-client-ui-responsive/client'
 import type { createNavigationStore } from './navigation-store.ts'
 import type { PluginSectionsFace } from './section-ledger.ts'
-import { rowConfigKey, type OfficialItem, type SettingsSectionItem } from './config-ledger.ts'
+import { rowConfigKey, type ConfigLedger, type OfficialItem, type SettingsSectionItem } from './config-ledger.ts'
 import { INSTALL_GIT_EXAMPLE, INSTALL_PATH_EXAMPLE, type PluginManagerLocaleKey } from './locales.ts'
 import {
   bundleBusy, asksMirror, githubRecoveryRegistry, isInstallPending, offeredRegistries, rowKey, updateCandidate,
@@ -61,12 +61,22 @@ import my from './MyPluginsWorkspace.module.css'
 import unified from './UnifiedPluginDetail.module.css'
 import css from './PluginManagerPage.module.css'
 
+/** Resolve an opened item card to its ledger entry and the group slot that renders it. */
+function itemEntry(id: string, ledger: ConfigLedger): { item: OfficialItem; slot: 'plugins.item' | 'plugins.shiguredo' } | undefined {
+  const official = ledger.items.find(item => item.id === id)
+  if (official !== undefined) return { item: official, slot: 'plugins.item' }
+  const shiguredo = ledger.shiguredo.find(item => item.id === id)
+  /* v8 ignore next -- an item view id comes from a card in one of the two ledgers */
+  if (shiguredo === undefined) return undefined
+  return { item: shiguredo, slot: 'plugins.shiguredo' }
+}
+
 /** Full component props assembled by the main slot renderer. */
 export type PluginManagerPageProps =
   PropsRuntime<'main'>
   & PropsLocale<'pluginManager'>
   & PropsRenderSlots<
-    | 'plugins.item' | 'plugins.item.preview' | 'plugins.item.control' | 'plugins.row.config'
+    | 'plugins.item' | 'plugins.item.preview' | 'plugins.item.control' | 'plugins.shiguredo' | 'plugins.row.config'
     | 'plugins.bundle.config' | 'plugins.bundle.settings' | 'plugins.bundle.activation'
     | 'plugins.add.actions' | 'plugins.tab' | 'plugins.section.detail'
     | 'plugins.detail.actions' | 'plugins.detail.badge' | 'plugins.detail.section'
@@ -549,9 +559,10 @@ export function PluginEnableButton({
 /**
  * A built-in official plugin's detail & configuration pane inside the workspace.
  */
-function ItemDetail({ item, icon, renderSlot, form }: {
+function ItemDetail({ item, icon, slot, renderSlot, form }: {
   readonly icon?: string | undefined
   readonly item: OfficialItem
+  readonly slot: 'plugins.item' | 'plugins.shiguredo'
   readonly renderSlot: RenderConfig
   readonly form: ConfigPageForm | undefined
 }): ReactNode {
@@ -565,7 +576,7 @@ function ItemDetail({ item, icon, renderSlot, form }: {
             <h3>{item.label}</h3>
             {renderSlot('plugins.detail.badge', { subject })}
           </div>
-          <p className={unified.description}>{renderSlot('plugins.item', { view: 'summary' }, { only: item.id })}</p>
+          <p className={unified.description}>{renderSlot(slot, { view: 'summary' }, { only: item.id })}</p>
           <div className={unified.actions}>
             {renderSlot('plugins.item.control', { view: 'detail' }, { entryKey: item.id })}
             {renderSlot('plugins.detail.actions', { subject })}
@@ -576,7 +587,7 @@ function ItemDetail({ item, icon, renderSlot, form }: {
       <div className={unified.columns} data-compact="true">
         <div className={unified.main}>
           <section className={unified.section} data-plugin-config>
-            {renderSlot('plugins.item', { view: 'page', form }, { only: item.id })}
+            {renderSlot(slot, { view: 'page', form }, { only: item.id })}
           </section>
           {renderSlot('plugins.detail.section', { subject })}
         </div>
@@ -1812,7 +1823,7 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
   const openPkg = view.kind === 'package' || view.kind === 'row'
     ? listedByName.get(view.name)
     : activeSectionPkg
-  const openItem = view.kind === 'item' ? ledger.items.find(item => item.id === view.id) : undefined
+  const openItem = view.kind === 'item' ? itemEntry(view.id, ledger) : undefined
   const openRow = view.kind === 'row' && openPkg !== undefined ? openPkg.rows.find(row => row.rowId === view.rowId) : undefined
   const openSection = view.kind === 'section' && activeSection !== undefined && activeSectionPkg === undefined
     ? { sectionId: activeSection.id, entryId: view.entryId }
@@ -1970,11 +1981,22 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
       initiallyVisibleIds: ordered.filter(pinnedToMainList).map(pkg => `experimental:${pkg.name}`),
       entries: ordered.map(pkg => packageEntry(pkg, 'experimental')),
     },
+    {
+      id: 'shiguredo',
+      label: t('shiguredoTitle'),
+      entries: ledger.shiguredo.map(item => ({
+        id: `shiguredo:${item.id}`,
+        label: item.label,
+        itemId: item.id,
+        iconSrc: rowIcons.get(item.id),
+        iconKind: item.id,
+      })),
+    },
   ]
 
   let mineSelected: string | undefined
   if (openPkg !== undefined) mineSelected = `${openPkg.official ? 'experimental' : 'package'}:${openPkg.name}`
-  else if (openItem !== undefined) mineSelected = `item:${openItem.id}`
+  else if (openItem !== undefined) mineSelected = `${openItem.slot === 'plugins.shiguredo' ? 'shiguredo' : 'item'}:${openItem.item.id}`
   else if (openSection !== undefined) mineSelected = `section:${openSection.sectionId}:${openSection.entryId}`
 
   const selectMine = useCallback((id: string, section: 'overview' | 'settings' = 'settings'): void => {
@@ -1995,6 +2017,11 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
       setView({ kind: 'item', id: id.slice(5) })
       return
     }
+    if (id.startsWith('shiguredo:')) {
+      setTab(INSTALLED_TAB)
+      setView({ kind: 'item', id: id.slice(10) })
+      return
+    }
     const separator = id.indexOf(':')
     const name = id.slice(separator + 1)
     props.actions.setDetailTab(name, section)
@@ -2004,6 +2031,7 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
 
   const hasAnyEntries = installedMine.length > 0
     || ledger.items.length > 0
+    || ledger.shiguredo.length > 0
     || ordered.length > 0
     || sections.some(section => section.snapshot.entries.length > 0 || section.snapshot.action !== undefined)
   const sync = props.useClientSync(snapshot => snapshot)
@@ -2120,7 +2148,15 @@ export function PluginManagerPage(props: PluginManagerPageProps): ReactNode {
       />
     )
   } else if (openItem !== undefined) {
-    workspaceDetail = <ItemDetail icon={rowIcons.get(openItem.id)} form={formFor(openItem.id)} item={openItem} renderSlot={renderSlot} />
+    workspaceDetail = (
+      <ItemDetail
+        icon={rowIcons.get(openItem.item.id)}
+        form={formFor(openItem.item.id)}
+        item={openItem.item}
+        slot={openItem.slot}
+        renderSlot={renderSlot}
+      />
+    )
   } else if (openSection !== undefined) {
     workspaceDetail = (
       <div data-plugin-section-detail={openSection.sectionId}>

@@ -46,9 +46,10 @@
   cursor: default;
 }
 
-/* The composer hides both kinds of text when the controls no longer fit. */
+/* The composer hides its text when the controls no longer fit. */
 .triggerLabel,
-.triggerCaption {
+.triggerCaption,
+.triggerProvider {
   display: var(--dsh-composer-model-text-display, block);
   min-width: 0;
   overflow: hidden;
@@ -56,10 +57,29 @@
   white-space: nowrap;
 }
 
+/* Provider name leading the model name (same 13/20/400 as the label, caption
+   tone). Adaptive priority: it absorbs deficit after the effort has gone to
+   zero and before the model name gives up a pixel. */
+.triggerProvider {
+  flex-shrink: 100;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--dsw-alias-label-caption);
+}
+
 /* Shorten the effort before the model name. */
 .trigger:not(.teamMode) .triggerCaption {
   flex-shrink: 1000;
   color: var(--dsw-alias-label-caption);
+}
+
+/* Active off-peak routing: the provider name reads "Auto" and takes the
+   accent tone, shown only while the current model's windows contain the
+   browser clock. */
+.triggerProviderRouted {
+  color: var(--dsw-alias-state-business-primary);
 }
 
 /* The compact glyph replaces the text when the composer row cannot fit it. */
@@ -397,6 +417,17 @@
   .cell:hover {
     background: var(--dsw-alias-interactive-bg-hover);
   }
+
+  /* Read-only root row (the current provider): the cells' rhythm without
+     their hover affordance, focus treatment, or chevron. Declared after the
+     hover rule so its transparent background wins the matching specificity. */
+  .cellStatic:hover {
+    background: transparent;
+  }
+}
+
+.cellStatic {
+  cursor: default;
 }
 
 .cellLabel {

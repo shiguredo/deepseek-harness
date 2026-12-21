@@ -11,6 +11,7 @@ import { googleGenerativeAIApi } from '@earendil-works/pi-ai/api/google-generati
 import { openAICompletionsApi } from '@earendil-works/pi-ai/api/openai-completions.lazy'
 import { openAIResponsesApi } from '@earendil-works/pi-ai/api/openai-responses.lazy'
 import { catalogProvider, PiAiCatalogError } from './catalog.ts'
+import { derivedCatalogProvider } from './derived-catalog.ts'
 import { createProvider } from './models.ts'
 
 /**
@@ -89,12 +90,19 @@ function routeAuth(spec: ProviderSpec, catalog: Provider | undefined): Provider[
 
 /**
  * Reuse an installed catalog provider with this route's models and identity.
- * Model dispatch stays with the catalog provider, so its API implementations,
- * compatibility quirks, and ambient credential discovery are preserved exactly.
- * Catalog-owned dynamic refresh is dropped: this route's catalog is the
- * settings document, and a background refresh would contradict it.
+ * Model dispatch stays with the catalog provider, so its API implementations
+ * and compatibility quirks are preserved exactly. Ambient credential discovery
+ * is inherited only through {@link authCatalog}. Catalog-owned dynamic refresh
+ * is dropped: this route's catalog is the settings document, and a background
+ * refresh would contradict it.
+ * @param base - installed provider whose protocol implementations serve the route.
+ * @param spec - the resolved route facts.
+ * @param authCatalog - catalog provider whose native authentication the route
+ *   inherits; absent for a derived route that authenticates only through the
+ *   route's own credential reference.
+ * @returns the provider for the resolved route.
  */
-function reuseCatalogProvider(base: Provider, spec: ProviderSpec): Provider {
+function reuseCatalogProvider(base: Provider, spec: ProviderSpec, authCatalog: Provider | undefined): Provider {
   // Provider-level `baseUrl` is display metadata: pi-ai routes every request
   // through `Model.baseUrl`, which model resolution has already overridden.
   const baseUrl = spec.baseURL ?? base.baseUrl
@@ -102,7 +110,7 @@ function reuseCatalogProvider(base: Provider, spec: ProviderSpec): Provider {
     id: spec.provider,
     name: spec.displayName,
     ...baseUrl === undefined ? {} : { baseUrl },
-    auth: routeAuth(spec, base),
+    auth: routeAuth(spec, authCatalog),
     getModels: () => spec.models,
     // Delegated rather than copied: the catalog provider stays the receiver, so
     // an implementation holding state on itself keeps working.
@@ -119,10 +127,14 @@ function reuseCatalogProvider(base: Provider, spec: ProviderSpec): Provider {
  */
 export function buildProvider(spec: ProviderSpec): Provider {
   const catalog = catalogProvider(spec.provider)
+  // A derived route reuses its base provider's streams, but authenticates only
+  // through its own credential reference: the base provider's ambient
+  // credential belongs to a different service account.
+  const authCatalog = derivedCatalogProvider(spec.provider) === undefined ? catalog : undefined
   // A catalog route keeping its catalog protocol reuses the catalog provider;
   // an explicit protocol means the deployment is repointing the route at a
   // different wire format, which only the protocol table can serve.
-  if (catalog !== undefined && spec.api === undefined) return reuseCatalogProvider(catalog, spec)
+  if (catalog !== undefined && spec.api === undefined) return reuseCatalogProvider(catalog, spec, authCatalog)
 
   // Every model on this path carries the route's protocol: model resolution
   // requires one for a route the catalog cannot default, and an explicit one
@@ -138,7 +150,7 @@ export function buildProvider(spec: ProviderSpec): Provider {
     id: spec.provider,
     name: spec.displayName,
     ...spec.baseURL === undefined ? {} : { baseUrl: spec.baseURL },
-    auth: routeAuth(spec, catalog),
+    auth: routeAuth(spec, authCatalog),
     models: spec.models,
     api: factory(),
   })

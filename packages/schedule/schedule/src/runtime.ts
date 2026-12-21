@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { inspect } from 'node:util'
 import { createUserMessage } from '@deepseek-ai/dsh-llm'
 import type { ContextFormed } from '@deepseek-ai/dsh-llm'
+import type { ReasoningEffortId } from '@deepseek-ai/dsh-llm/types'
 declare module '@deepseek-ai/dsh-llm' {
   interface MessageSourceMap {
     'schedule': { kind: 'schedule' } & ContextFormed
@@ -28,7 +29,7 @@ import { formatScheduleLocalTime } from './domain.ts'
 import { appendDelivery } from './delivery-history.ts'
 import { createSpecOf, destinationOf, legacyDirectoryOf } from './storage.ts'
 import type { ScheduleStoredCreate, ScheduleTask } from './storage.ts'
-import type { DeliveryRetentionBounds, ScheduleDeliveryReceipt, ScheduleId } from './types.ts'
+import type { DeliveryRetentionBounds, ScheduleDeliveryReceipt, ScheduleId, ScheduleModelSelection } from './types.ts'
 
 /** Fixed per-task delivery floor interval, timed or manual, of a target other than `new`; it matches the shortest recurrence spacing. */
 export const MIN_DELIVERY_INTERVAL_MS = MIN_EVERY_INTERVAL_SECONDS * 1_000
@@ -490,6 +491,8 @@ export class ScheduleRuntime {
       agent = await this.reservedAgent(sessionId)
     }
     agent ??= await this.createAgent(sessionId, target.create)
+    // A resolved reserved Session may already record the route; an equal selection appends nothing.
+    this.selectModel(agent, target.create.model)
     if (workspace === undefined) {
       // The creation provider is bound after the Workspace registry, so this lookup sees a registry that became
       // ready after the pass that would have given the directory target its Workspace id.
@@ -499,6 +502,18 @@ export class ScheduleRuntime {
     }
     this.nameSession(agent, task)
     return { sessionId, agent }
+  }
+
+  /** Record the target's model route on the Session that receives the delivered instruction. */
+  private selectModel(agent: Agent, selection: ScheduleModelSelection | undefined): void {
+    if (selection === undefined) return
+    agent.model.select({
+      provider: selection.provider,
+      model: selection.model,
+      ...(selection.reasoningEffort === undefined
+        ? {}
+        : { reasoningEffort: brandString<ReasoningEffortId>(selection.reasoningEffort) }),
+    })
   }
 
   /** Resolve the live Agent of a reserved Session; `undefined` means that no Session has its id yet. */

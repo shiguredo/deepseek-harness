@@ -9,14 +9,14 @@
   en: 2dbcf2b118d86e56
   zh: 5cdc728de0ff3e42
 /configure-models/add-a-third-party-provider:
-  en: 1043fe672fc51d1a
-  zh: fdf7974f32be6096
+  en: 13b8695b4aa83c90
+  zh: 73b8d3d84f5cde98
 /configure-models/add-a-custom-model-api:
   en: 1f55d7d94cbfbd80
   zh: 94e5a8bc7625d760
 /configure-models/add-a-custom-model-api/discover-models:
-  en: e0caf0279fcf62c9
-  zh: 88f9265d298762c7
+  en: 8bf7c777bf681782
+  zh: dc8ac551aaf6b404
 /configure-models/select-a-model:
   en: e92ca9bb46f87505
   zh: 652c731b681e441c
@@ -33,14 +33,17 @@
   en: fc09d02a89b211a7
   zh: e0f23a8912a24178
 /configure-models/advanced-configuration/reasoning-effort:
-  en: 94d031658b759b07
-  zh: 5ca1a30b323c885b
+  en: 67afe3a5c06d2a9c
+  zh: bc68f0f4d2c64158
 /configure-models/advanced-configuration/request-compatibility:
   en: cf531ba5fa83ecea
   zh: 131cd734cfc06091
 /configure-models/advanced-configuration/providers-supplied-by-a-deployment:
   en: 0b73233f039e4818
   zh: d377cca36fdc812f
+/configure-models/advanced-configuration/peak-hour-routing:
+  en: 98da0f863ea2da2d
+  zh: 4f5c02952d36280c
 /configure-models/troubleshooting:
   en: 08b9519bde7ec55b
   zh: 1447141349be1735

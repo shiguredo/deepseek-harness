@@ -7,6 +7,14 @@
 
 import { builtinProviders, getAllBuiltinModels, getBuiltinModels } from '@earendil-works/pi-ai/providers/all'
 import type { BuiltinProvider } from '@earendil-works/pi-ai/providers/all'
+import { bundledModel, bundledPeakWindow, bundledProvider, BUNDLED_PROVIDERS } from './bundled-catalog.ts'
+import type { BundledPeakWindow } from './bundled-catalog.ts'
+import {
+  DERIVED_CATALOG_PROVIDERS,
+  derivedCatalogModels,
+  derivedCatalogProvider,
+} from './derived-catalog.ts'
+import type { PiAiPeakProvider, PiAiPeakWindow } from './peak.ts'
 import type {
   AnthropicMessagesCompat,
   Api,
@@ -78,6 +86,23 @@ const THINKING_LEVEL_GATE: Record<ModelThinkingLevel, true> = {
 
 /** Every pi-ai thinking level a profile may declare, in escalation order. */
 export const THINKING_LEVELS = Object.keys(THINKING_LEVEL_GATE) as readonly ModelThinkingLevel[]
+
+/**
+ * Selectable reasoning levels of one resolved model descriptor, in pi-ai's
+ * escalation order. A model whose endpoint cannot stop thinking offers none of
+ * the disabled levels; a non-reasoning model offers only `off`.
+ * @param model - descriptor carrying reasoning support and its thinking map.
+ * @returns the levels a selector may offer.
+ */
+export function offeredThinkingLevels(model: Pick<Model<Api>, 'reasoning' | 'thinkingLevelMap'>): ModelThinkingLevel[] {
+  if (!model.reasoning) return ['off']
+  return THINKING_LEVELS.filter((level) => {
+    const mapped = model.thinkingLevelMap?.[level]
+    if (mapped === null) return false
+    if (level === 'xhigh' || level === 'max') return mapped !== undefined
+    return true
+  })
+}
 
 /** One reasoning-dispatch wire format a profile may name. */
 export type PiAiThinkingFormat = NonNullable<OpenAICompletionsCompat['thinkingFormat']>
@@ -220,31 +245,55 @@ function catalogProviders(): Map<string, Provider> {
 }
 
 /**
- * The installed catalog provider for one route, when pi-ai ships one this
- * adapter serves.
+ * The installed catalog provider whose protocol implementation serves one
+ * route. A derived route answers with its base provider, which supplies the
+ * stream implementations for the derived models; routing still uses the
+ * derived route's own id and model list. A bundled route answers `undefined`
+ * here: this returns a provider that can serve requests, and a bundle carries
+ * data rather than a protocol implementation.
  * @param provider - provider route key.
- * @returns the catalog provider, or `undefined` for a route pi-ai does not ship
- *   or ships without a chat model.
+ * @returns the catalog provider, or `undefined` for a route neither pi-ai nor
+ *   this build's derived or bundled catalog describes, or one pi-ai ships
+ *   without a chat model.
  */
 export function catalogProvider(provider: string): Provider | undefined {
+  const derived = derivedCatalogProvider(provider)
+  if (derived !== undefined) return catalogProviders().get(derived.baseProvider)
   return catalogProviders().get(provider)
 }
 
 /**
- * Every provider route the installed pi-ai catalog ships and this adapter
- * serves: a provider whose catalog lists models but no chat model is left out.
- * @returns the catalog provider ids, in catalog order.
+ * Every provider route this build describes, in the order configuration
+ * surfaces offer them: what pi-ai ships and this adapter serves, then the
+ * derived routes and the bundled routes above.
+ *
+ * The merged list is sorted because the installed catalog is already in that
+ * order and a bundled route belongs where its name reads, not appended after
+ * every installed one — this list is what a provider picker renders.
+ * @returns the catalog provider ids.
  */
 export function catalogProviderIds(): readonly string[] {
-  return [...catalogProviders().keys()]
+  return [
+    ...catalogProviders().keys(),
+    ...DERIVED_CATALOG_PROVIDERS.map(provider => provider.id),
+    ...BUNDLED_PROVIDERS.map(bundle => bundle.id),
+  ].sort()
 }
 
 /**
- * The installed catalog models for one route, indexed by model id.
+ * The described models for one route, indexed by model id: the installed
+ * catalog's entries where pi-ai ships the route, the derived entries where
+ * this build derives the route from another provider, else the bundled ones.
  * @param provider - provider route key.
- * @returns catalog models by id; empty for a route {@link catalogProvider} does not return.
+ * @returns described models by id; empty for a route nothing describes.
  */
 export function catalogModels(provider: string): Map<string, Model<Api>> {
+  const derived = derivedCatalogProvider(provider)
+  if (derived !== undefined) return derivedCatalogModels(derived)
+  const bundle = bundledProvider(provider)
+  if (bundle !== undefined) {
+    return new Map(bundle.models.map(entry => [entry.id, bundledModel(provider, bundle, entry)]))
+  }
   if (!catalogProviders().has(provider)) return new Map()
   const models = getBuiltinModels(provider as BuiltinProvider) as Model<Api>[]
   return new Map(models.map(model => [model.id, model]))
@@ -759,8 +808,22 @@ export interface PiAiModelProfile {
    * declares the offered levels and their wire spellings.
    */
   reasoningEfforts?: false | PiAiReasoningEfforts
+  /**
+   * Reasoning level a request on this model uses when neither the request nor
+   * the route sets one. Must be a level the model offers; a route-level
+   * `reasoning` wins over this value, and this value wins over the level
+   * implied by the model's protocol (off when the model can stop thinking).
+   */
+  defaultReasoningEffort?: ModelThinkingLevel
   /** pi-ai wire-compatibility switches for this model, winning over the route's per field; one its protocol does not declare is refused. */
   compat?: PiAiCompatProfile
+  /**
+   * Destinations the model's published peak window routes to, in priority
+   * order. The period belongs to the model's price policy and ships with the
+   * catalog, so configuration names only where requests go meanwhile. An empty
+   * list is the same as omitting the field.
+   */
+  peak?: PiAiPeakProvider[]
 }
 
 /**
@@ -953,6 +1016,56 @@ export interface RouteCatalog {
    * picked, so only an explicit configuration lands here.
    */
   configuredMaxTokens: ReadonlyMap<string, number>
+  /** Configured model-level default reasoning levels by model id; only models declaring one carry an entry. */
+  defaultReasoningEffort: ReadonlyMap<string, ModelThinkingLevel>
+  /** Validated peak windows by model id; empty when no entry declares one. */
+  peak: ReadonlyMap<string, readonly PiAiPeakWindow[]>
+}
+
+/**
+ * Validate one model's peak destinations. A window is only useful for a model
+ * whose price policy ships with the catalog, so an entry naming one this build
+ * does not describe is refused rather than left looking applied. A destination
+ * the installed catalog describes is checked against the model it must serve;
+ * any other destination executes on a route the deployment registers, which
+ * owns both the model it serves and the credential it authenticates with.
+ * @param provider - route key, for diagnostics.
+ * @param modelId - the model the window serves.
+ * @param candidates - configured destinations, in priority order.
+ * @param window - the model's published window, or `undefined` when this build ships none.
+ * @throws PiAiCatalogError naming the route, model, and offending field.
+ */
+function assertPeakCandidates(
+  provider: string,
+  modelId: string,
+  candidates: readonly PiAiPeakProvider[],
+  window: BundledPeakWindow | undefined,
+): void {
+  if (window === undefined) {
+    invalid(provider, `model "${modelId}" declares peak destinations, but this build ships no published peak`
+      + ' window for it; only a model whose price policy ships with the catalog can route')
+  }
+  for (const candidate of candidates) {
+    if (candidate.provider.length === 0) {
+      invalid(provider, `model "${modelId}" peak has an empty provider`)
+    }
+    if (catalogProvider(candidate.provider) === undefined) {
+      // The destination route resolves its own credential, so a reference here
+      // would be recorded and never read.
+      if (candidate.apiKeyEnv !== undefined) {
+        invalid(provider, `model "${modelId}" peak provider "${candidate.provider}" executes on its own route,`
+          + ' which resolves that route\'s credential; remove apiKeyEnv from the destination')
+      }
+      continue
+    }
+    // A candidate that names no model serves the routed model's own id; one
+    // that names another model must find it on the candidate, or the request
+    // would reach a route that cannot resolve it.
+    const served = candidate.model === undefined || candidate.model.length === 0 ? modelId : candidate.model
+    if (!catalogModels(candidate.provider).has(served)) {
+      invalid(provider, `model "${modelId}" peak provider "${candidate.provider}" does not serve "${served}"`)
+    }
+  }
 }
 
 /**
@@ -970,7 +1083,7 @@ export function resolveRouteModels(
 ): RouteCatalog {
   const { provider } = request
   const defaults = catalogModels(provider)
-  const providerBaseUrl = catalogProvider(provider)?.baseUrl
+  const providerBaseUrl = catalogProvider(provider)?.baseUrl ?? bundledProvider(provider)?.baseURL
   // An absent `models` key and an empty one are the same request: the config
   // schema materializes `[]` for the absent case, and an empty catalog could
   // serve no request anyway, so both mean "serve the installed catalog".
@@ -1018,11 +1131,22 @@ export function resolveRouteModels(
   assertOfferedCompatFields(provider, 'route', request.compat)
   const seen = new Set<string>()
   const configuredMaxTokens = new Map<string, number>()
+  const defaultReasoningEffort = new Map<string, ModelThinkingLevel>()
+  const peak = new Map<string, readonly PiAiPeakWindow[]>()
   const resolveEntry = (entry: PiAiModelProfile): Model<Api> => {
     assertOfferedCompatFields(provider, `model "${entry.id}"`, entry.compat)
     if (entry.id.length === 0) invalid(provider, 'has a model with an empty id')
     if (seen.has(entry.id)) invalid(provider, `lists model "${entry.id}" more than once`)
     seen.add(entry.id)
+    if (entry.peak !== undefined && entry.peak.length > 0) {
+      const window = bundledPeakWindow(provider, entry.id)
+      assertPeakCandidates(provider, entry.id, entry.peak, window)
+      // `assertPeakCandidates` refused an absent window, so a reached window is
+      // the model's published period with the destinations configuration chose.
+      if (window !== undefined) {
+        peak.set(entry.id, [{ ...window, days: [...window.days], providers: entry.peak }])
+      }
+    }
     const base = defaults.get(entry.id)
     const api = request.api ?? base?.api ?? routeApi
     if (api === undefined) {
@@ -1053,10 +1177,23 @@ export function resolveRouteModels(
     if (!Number.isInteger(maxTokens) || maxTokens <= 0) {
       invalid(provider, `model "${entry.id}" maxTokens must be a positive integer`)
     }
-    // Only a value the profile named is a deployment choice; the catalog's is
-    // the model's capability and stays out of request defaults.
-    if (entry.maxTokens !== undefined) configuredMaxTokens.set(entry.id, entry.maxTokens)
-    return {
+    const reasoning = resolveModelReasoning(provider, entry, base)
+    if (entry.defaultReasoningEffort !== undefined) {
+      if (!reasoning.reasoning) {
+        invalid(provider, `model "${entry.id}" sets defaultReasoningEffort "${entry.defaultReasoningEffort}",`
+          + ' but the model does not reason')
+      }
+      const thinkingLevelMap = reasoning.thinkingLevelMap ?? base?.thinkingLevelMap
+      const offered = offeredThinkingLevels({
+        reasoning: true,
+        ...thinkingLevelMap === undefined ? {} : { thinkingLevelMap },
+      })
+      if (!offered.includes(entry.defaultReasoningEffort)) {
+        invalid(provider, `model "${entry.id}" defaultReasoningEffort "${entry.defaultReasoningEffort}" is not`
+          + ` offered by the model; offered levels are ${offered.join(', ')}`)
+      }
+    }
+    const model: Model<Api> = {
       // The installed entry lays the floor, and the fields below override it.
       // Enumerating instead would silently drop every `Model` field this
       // package does not model — reasoning-level spellings, compatibility
@@ -1072,9 +1209,14 @@ export function resolveRouteModels(
       cost: base?.cost ?? NO_COST,
       contextWindow,
       maxTokens,
-      ...resolveModelReasoning(provider, entry, base),
+      ...reasoning,
       ...resolveModelCompat(provider, entry, request.compat, base, api),
     }
+    // Only a value the profile named is a deployment choice; the catalog's is
+    // the model's capability and stays out of request defaults.
+    if (entry.maxTokens !== undefined) configuredMaxTokens.set(entry.id, entry.maxTokens)
+    if (entry.defaultReasoningEffort !== undefined) defaultReasoningEffort.set(entry.id, entry.defaultReasoningEffort)
+    return model
   }
   const models: Model<Api>[] = []
   for (const entry of entries) {
@@ -1100,5 +1242,12 @@ export function resolveRouteModels(
     invalid(provider, `sets compat "${field}", but no model on the route speaks a protocol that takes it;`
       + ` it exists on ${takers.join(', ')}`)
   }
-  return { models: serviceableModels, configuredMaxTokens, modelErrors }
+  const serviceableIds = new Set(serviceableModels.map(model => model.id))
+  return {
+    models: serviceableModels,
+    configuredMaxTokens,
+    defaultReasoningEffort: new Map([...defaultReasoningEffort].filter(([id]) => serviceableIds.has(id))),
+    modelErrors,
+    peak: new Map([...peak].filter(([id]) => serviceableIds.has(id))),
+  }
 }

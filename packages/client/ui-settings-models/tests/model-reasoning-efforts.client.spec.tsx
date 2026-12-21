@@ -18,13 +18,17 @@ const DEFAULTS = { low: 'low', medium: 'medium', high: 'high' }
 const LEVELS = ['off', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max']
 
 /** Render the controlled group over local state, reporting every write. */
-function renderGroup(initial: DeepSeekModelDraft, options: { disabled?: boolean; levels?: readonly string[]; levelsOnly?: boolean } = {}) {
+function renderGroup(
+  initial: DeepSeekModelDraft,
+  options: { disabled?: boolean; levels?: readonly string[]; levelsOnly?: boolean; inheritsCatalog?: boolean } = {},
+) {
   const writes: DeepSeekModelDraft[] = []
   function Harness() {
     const [model, setModel] = useState(initial)
     return (
       <ModelReasoningEfforts
         model={model} levels={options.levels ?? LEVELS} levelsOnly={options.levelsOnly ?? false}
+        inheritsCatalog={options.inheritsCatalog ?? false}
         position={1} disabled={options.disabled ?? false} t={t}
         onChange={(next) => { writes.push(next); setModel(next) }}
       />
@@ -35,7 +39,10 @@ function renderGroup(initial: DeepSeekModelDraft, options: { disabled?: boolean;
 }
 
 const toggle = () => screen.getByRole('switch', { name: `${en.modelReasoning} 1` })
-const levels = () => screen.queryAllByRole<HTMLSelectElement>('combobox').map(select => select.value)
+const defaultEffort = () => screen.getByRole<HTMLSelectElement>('combobox', { name: `${en.modelReasoningDefault} 1` })
+const levels = () => screen.queryAllByRole<HTMLSelectElement>('combobox')
+  .filter(candidate => candidate.getAttribute('aria-label') !== `${en.modelReasoningDefault} 1`)
+  .map(select => select.value)
 const select = (row: number) => screen.getByRole<HTMLSelectElement>('combobox', { name: `${en.modelReasoningLevel} ${String(row)}` })
 const value = (level: string) => screen.getByRole<HTMLInputElement>('textbox', { name: `${level} ${en.modelReasoningValue}` })
 const remove = (level: string) => screen.getByRole<HTMLButtonElement>('button', { name: `${en.modelReasoningRemove} ${level}` })
@@ -220,10 +227,65 @@ describe('ModelReasoningEfforts', () => {
     expect(value('high').disabled).toBe(true)
     expect(remove('high').disabled).toBe(true)
     expect(add().disabled).toBe(true)
+    expect(defaultEffort().disabled).toBe(true)
     toggle().click()
     remove('high').click()
     add().click()
     expect(writes).toEqual([])
+  })
+})
+
+describe('model default effort', () => {
+  it('shows the stored default over the offered levels and writes or clears the field', () => {
+    const { writes } = renderGroup({
+      id: 'gateway',
+      reasoningEfforts: { off: null, low: 'low', high: 'high' },
+      defaultReasoningEffort: 'high',
+    })
+    expect(defaultEffort().value).toBe('high')
+    expect([...defaultEffort().options].map(option => option.value)).toEqual(['', 'off', 'low', 'high'])
+
+    fireEvent.change(defaultEffort(), { target: { value: 'low' } })
+    expect(writes.at(-1)).toEqual({
+      id: 'gateway',
+      reasoningEfforts: { off: null, low: 'low', high: 'high' },
+      defaultReasoningEffort: 'low',
+    })
+    fireEvent.change(defaultEffort(), { target: { value: '' } })
+    expect(writes.at(-1)).toEqual({ id: 'gateway', reasoningEfforts: { off: null, low: 'low', high: 'high' } })
+  })
+
+  it('offers every schema level to a catalog model whose reasoning levels it inherits', () => {
+    const { writes } = renderGroup({ id: 'gpt-5' }, { inheritsCatalog: true })
+    expect([...defaultEffort().options].map(option => option.value)).toEqual(['', ...LEVELS])
+    fireEvent.change(defaultEffort(), { target: { value: 'high' } })
+    expect(writes.at(-1)).toEqual({ id: 'gpt-5', defaultReasoningEffort: 'high' })
+  })
+
+  it('shows no default control for a hand-declared model that declares no reasoning levels', () => {
+    renderGroup({ id: 'chat' })
+    expect(screen.queryByRole('combobox', { name: `${en.modelReasoningDefault} 1` })).toBeNull()
+  })
+
+  it('clears the default with the levels of a hand-declared model, but keeps it where the catalog inherits', () => {
+    const declared = renderGroup({
+      id: 'chat', reasoningEfforts: { high: 'high' }, defaultReasoningEffort: 'high',
+    })
+    fireEvent.click(toggle())
+    expect(declared.writes.at(-1)).toEqual({ id: 'chat' })
+    cleanup()
+
+    const catalog = renderGroup({
+      id: 'gpt-5', reasoningEfforts: { high: 'high' }, defaultReasoningEffort: 'high',
+    }, { inheritsCatalog: true })
+    fireEvent.click(toggle())
+    expect(catalog.writes.at(-1)).toEqual({ id: 'gpt-5', defaultReasoningEffort: 'high' })
+  })
+
+  it('names a default effort the declared levels do not offer', () => {
+    renderGroup({ id: 'gateway', reasoningEfforts: { low: 'low' }, defaultReasoningEffort: 'max' })
+    expect(screen.getByText(en.modelReasoningDefaultNotOffered)).toBeTruthy()
+    expect(defaultEffort().value).toBe('max')
   })
 })
 
@@ -292,6 +354,32 @@ describe('reasoning-level validation', () => {
 
   it('accepts an inherited model list', () => {
     expect(validateReasoningEfforts(undefined)).toBeUndefined()
+  })
+
+  it('refuses a default effort the model does not offer', () => {
+    expect(validateReasoningEfforts([
+      { id: 'm', reasoningEfforts: { low: 'low', high: 'high' }, defaultReasoningEffort: 'max' },
+    ])).toEqual({ index: 0, key: 'modelReasoningDefaultNotOffered' })
+    // A model that does not reason cannot take any default effort.
+    expect(validateReasoningEfforts([
+      { id: 'm', reasoningEfforts: false, defaultReasoningEffort: 'high' },
+    ])).toEqual({ index: 0, key: 'modelReasoningDefaultNotOffered' })
+    // Off is only offered when its row declares it.
+    expect(validateReasoningEfforts([
+      { id: 'm', reasoningEfforts: { high: 'high' }, defaultReasoningEffort: 'off' },
+    ])).toEqual({ index: 0, key: 'modelReasoningDefaultNotOffered' })
+  })
+
+  it('accepts a default effort among the declared levels or an inherited catalog capability', () => {
+    expect(validateReasoningEfforts([
+      { id: 'm', reasoningEfforts: { off: null, low: 'low', high: 'high' }, defaultReasoningEffort: 'high' },
+    ])).toBeUndefined()
+    expect(validateReasoningEfforts([
+      { id: 'm', reasoningEfforts: { off: null, high: 'high' }, defaultReasoningEffort: 'off' },
+    ])).toBeUndefined()
+    // Without a declared list the draft cannot judge what the catalog offers;
+    // the adapter refuses a level the model lacks at the write.
+    expect(validateReasoningEfforts([{ id: 'm', defaultReasoningEffort: 'high' }])).toBeUndefined()
   })
 
   it('stays out of the shared model checker that DeepSeek and catalog rows use', () => {

@@ -280,6 +280,9 @@ function ProviderSelect(props: {
 }) {
   const { t, section, field, onSelect } = props
   const current = section.options.find(option => option.id === section.selected)
+  // A selected id the Host does not register renders as "not loaded"; say why
+  // and what fixes it, since no provider settings can appear for it.
+  const missing = current?.missing === true
   const items = [
     ...section.auto ? [{ id: AUTO_ID, label: t('providerAuto') }] : [],
     ...section.options.map(option => ({ id: option.id, label: providerLabel(t, option) })),
@@ -295,6 +298,7 @@ function ProviderSelect(props: {
           failed: props.providersFailed, loading: props.providersRetrying, onRetry: props.onRetry,
           message: t('providersFailed'), retryLabel: t('retry'), loadingLabel: t('providersLoading'),
         }} />
+      {missing && <p className={styles.missing} role="status">{t('providerMissingHint')}</p>}
       {props.description !== undefined && <p className={styles.hint}>{props.description}</p>}
       {props.hint !== undefined && <p className={styles.hint}>{props.hint}</p>}
     </div>
