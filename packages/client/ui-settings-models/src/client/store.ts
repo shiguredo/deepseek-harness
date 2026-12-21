@@ -11,7 +11,7 @@ import type { Context as ClientContext } from '@deepseek-ai/cordis'
 import type {
   CredentialInfo, LlmConfigurableProvider, LlmNativeAuth, LlmProviderInfo, SettingsNamespaceView,
 } from '@deepseek-ai/dsh-api-remotes/client'
-import type { ModelCatalog } from '@deepseek-ai/dsh-api-settings-controller/types'
+import type { ModelCatalog, ModelProviderGroup } from '@deepseek-ai/dsh-api-settings-controller/types'
 import type { SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import { createSnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type { SettingsDescribeFace } from '@deepseek-ai/dsh-client-ui-settings/client'
@@ -160,6 +160,8 @@ export interface ModelsSettingsState {
   auxiliary?: AuxiliarySettings
   /** Namespace views by ns, for the editor's schema/layers/secrets. */
   namespaces: ReadonlyMap<string, SettingsNamespaceView>
+  /** Last good model groups by provider, used to offer routing destinations that serve a model. */
+  catalogGroups: readonly ModelProviderGroup[]
 }
 
 /**
@@ -236,6 +238,7 @@ export class ModelsSettingsStore {
   /** The snapshot the section renders from (uSES-safe store). */
   readonly store: SnapshotStore<ModelsSettingsState> = createSnapshotStore<ModelsSettingsState>({
     status: 'idle', error: null, credentialError: null, writable: false, rows: [], namespaces: new Map(),
+    catalogGroups: [],
   })
 
   /** Latest load wins; an older response never overwrites a newer one. */
@@ -408,14 +411,15 @@ export class ModelsSettingsStore {
       else { credentialError = response.error.message; break }
     }
     if (generation !== this.generation) return
-    let result: CatalogResult | undefined
-    if (namespaces.has(AUXILIARY_NS) || rows.some(row => row.entry.provider === 'deepseek-account')) {
-      result = await this.readCatalog()
-      if (generation !== this.generation) return
-      for (const row of rows) {
-        if (row.entry.provider === 'deepseek-account') row.accountAvailable = 'catalog' in result
-          && result.catalog.groups.some(group => group.id === 'deepseek-account' && group.models.length > 0)
-      }
+    // The routing control offers only providers that serve a given model, and
+    // only the model catalog knows that. A failed read keeps the last good
+    // groups so a transient failure narrows no choice the user already had.
+    const result = await this.readCatalog()
+    if (generation !== this.generation) return
+    const catalogGroups = 'catalog' in result ? result.catalog.groups : this.store.getSnapshot().catalogGroups
+    for (const row of rows) {
+      if (row.entry.provider === 'deepseek-account') row.accountAvailable = 'catalog' in result
+        && result.catalog.groups.some(group => group.id === 'deepseek-account' && group.models.length > 0)
     }
     this.store.update((s) => {
       s.status = 'ready'
@@ -439,6 +443,7 @@ export class ModelsSettingsStore {
         }
       })
       this.publishNamespaces(s, namespaces, result)
+      s.catalogGroups = catalogGroups
     })
   }
 
@@ -474,6 +479,38 @@ export function providerUsable(row: ProviderRow): boolean {
   if (row.entry.provider === 'deepseek-account') return row.accountAvailable === true
   if (row.apiKeyEnv === undefined) return true
   return row.credential?.configured === true
+}
+
+/** One selectable peak routing destination. */
+export interface RoutingProviderOption {
+  /** Provider route id written into `peak` and sent to the adapter. */
+  id: string
+  /** Provider name shown in the select. */
+  name: string
+  /** Model ids this provider's catalog serves; a row keeps only its own. */
+  models: readonly string[]
+}
+
+/**
+ * Routing destinations a model row may offer: the providers this deployment
+ * configured and registered, each with the model ids its catalog currently
+ * serves. A peak destination executes through the route that owns it, so a
+ * profile the settings layer still lists while no adapter serves it is not a
+ * destination a save could accept.
+ * @param rows - every joined provider row.
+ * @param catalogGroups - last good model groups by provider.
+ * @returns one option per active configured provider, in row order.
+ */
+export function routingProviderOptions(
+  rows: readonly ProviderRow[],
+  catalogGroups: readonly ModelProviderGroup[],
+): RoutingProviderOption[] {
+  const models = new Map(catalogGroups.map(group => [group.id, group.models.map(model => model.id)]))
+  return rows.filter(row => row.configured && row.entry.active).map(row => ({
+    id: row.entry.provider,
+    name: row.entry.displayName,
+    models: models.get(row.entry.provider) ?? [],
+  }))
 }
 
 /** First-run onboarding readiness derived only from the shared Models join. */

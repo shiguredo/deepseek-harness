@@ -387,8 +387,12 @@ describe('web e2e: Models settings page configures a dormant provider', () => {
     expect(await dialog.getByRole('group', { name: '输入类型 1' }).getByRole('checkbox', { name: '图片' }).isChecked()).toBe(true)
     // The stored levels come back as rows beside the values they send.
     const reasoning = dialog.getByRole('group', { name: '推理等级 1' })
-    expect(await reasoning.getByRole('combobox').evaluateAll(selects => selects.map(select => (select as HTMLSelectElement).value)))
+    // The default-effort select belongs to the same group; the level rows are
+    // the remaining selects.
+    expect(await reasoning.locator('select:not([aria-label="默认推理强度 1"])')
+      .evaluateAll(selects => selects.map(select => (select as HTMLSelectElement).value)))
       .toEqual(['low', 'high', 'off'])
+    expect(await reasoning.getByRole('combobox', { name: '默认推理强度 1' }).inputValue()).toBe('')
     expect(await reasoning.getByLabel('high API 参数值').inputValue()).toBe('high')
     expect(await reasoning.getByLabel('off API 参数值').inputValue()).toBe('none')
     await assertModelInputLayout(page, dialog)
@@ -546,7 +550,13 @@ describe('web e2e: Models settings page configures a dormant provider', () => {
       const picker = page.getByRole('dialog', { name: '选择模型' })
       await picker.getByRole('button', { name: '取消全选' }).click()
       await picker.getByRole('searchbox', { name: '搜索模型' }).fill('gpt-6-astra')
-      await picker.getByRole('checkbox', { name: 'gpt-6-astra', exact: true }).check()
+      // Named rows lead with their display name and keep the exact model id on
+      // the line beneath, so pick the row by that id text rather than by its
+      // whole accessible name.
+      const astra = picker.getByRole('listitem').filter({
+        has: page.getByText('gpt-6-astra', { exact: true }),
+      })
+      await astra.getByRole('checkbox').check()
       await picker.getByRole('button', { name: '更新列表' }).click()
       await dialog.getByRole('button', { name: '模型选项 1' }).click()
       expect(await image.isChecked()).toBe(true)
@@ -557,6 +567,38 @@ describe('web e2e: Models settings page configures a dormant provider', () => {
       await scaffold.ctx.settings.mutate('llm-pi-ai', [{ op: 'unset', path: ['providers', 'openai'] }])
       await edit.waitFor({ state: 'detached' })
       await page.getByRole('dialog', { name: '选择模型' }).waitFor({ state: 'detached' })
+    }
+    expect(tripwire.pageErrors).toEqual([])
+  }, 60_000)
+
+  it('sets a model default reasoning effort from its row and reopens with it selected', async () => {
+    onTestFailed(() => saveFailureShot(page, 'web-e2e-models-default-effort'))
+    await scaffold.ctx.settings.mutate('llm-pi-ai', [{
+      op: 'set', path: ['providers', 'openai'], value: { models: [{ id: 'gpt-6-astra', name: 'GPT-6 Astra' }] },
+    }])
+    const dialog = page.getByRole('dialog', { name: '设置' })
+    if (await dialog.count() === 0) {
+      await openSettings(page, 'zh')
+      await dialog.getByRole('button', { name: '模型', exact: true }).click()
+    }
+    const edit = dialog.getByRole('button', { name: '编辑 openai', exact: true })
+    try {
+      await edit.click()
+      await dialog.getByRole('button', { name: '模型选项 1' }).click()
+      const picker = dialog.getByRole('combobox', { name: '默认推理强度 1' })
+      await picker.selectOption('high')
+      await dialog.getByRole('button', { name: '保存', exact: true }).click()
+      await dialog.getByText('已保存 openai。', { exact: true }).waitFor({ timeout: 10_000 })
+      await expect(scaffold.ctx.llm.resolveModelInfo('openai', 'gpt-6-astra')).resolves.toMatchObject({
+        reasoning: { defaultEffort: 'high' },
+      })
+      await edit.click()
+      await dialog.getByRole('button', { name: '模型选项 1' }).click()
+      expect(await dialog.getByRole('combobox', { name: '默认推理强度 1' }).inputValue()).toBe('high')
+      await dialog.getByRole('button', { name: '取消', exact: true }).click()
+    } finally {
+      await scaffold.ctx.settings.mutate('llm-pi-ai', [{ op: 'unset', path: ['providers', 'openai'] }])
+      await edit.waitFor({ state: 'detached' })
     }
     expect(tripwire.pageErrors).toEqual([])
   }, 60_000)

@@ -90,6 +90,12 @@ describe('provider metadata', () => {
     expect(providerDefaultsOf({ ...provider, baseUrl: 'https://{ACCOUNT}.example' })).toEqual({})
   })
 
+  it('does not lend the base provider native credentials to a derived route', () => {
+    expect(providerDefaultsOf(catalogProvider('fireworks')!, 'fireworks-nexus')).toEqual({
+      defaultBaseURL: 'https://api.fireworks.ai/inference',
+    })
+  })
+
   it('reports a resolver failure before using compatibility metadata, and refuses unknown metadata', async () => {
     const provider: Provider = { ...catalogProvider('deepseek')!, auth: { apiKey: {
       name: 'fixture', resolve: () => Promise.reject(new Error('unsupported probe')),

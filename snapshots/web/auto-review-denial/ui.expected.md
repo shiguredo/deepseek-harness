@@ -27,16 +27,17 @@
   - button "notes.txt"
 - text: "Allowed: safe action"
 - paragraph: The notes ask to compare build/ with the release, so I kept the build directory. It contains app.js.
+- text: {{clock}}
 - button "Copy"
 - button "Good response"
 - button "Bad response"
 - button "Branch into a new conversation"
-- text: {{clock}}
 - textbox "Message or run a task, / commands, @ files or sessions"
 - button "Add files or run commands"
 - 'button "Access mode, current: Auto"': Auto
 - 'button "Session mode: Legacy mode"': Legacy mode
-- button "Select model, current DeepSeek-V4-Flash": DeepSeek-V4-Flash
+- button "Push guard ON" [pressed]
+- button "Select model, current DeepSeek · DeepSeek-V4-Flash": DeepSeek · DeepSeek-V4-Flash
 - button "Send message" [disabled]
 - button "1 turns 4 steps"
 
@@ -72,16 +73,17 @@
   - button "notes.txt"
 - text: "Allowed: safe action"
 - paragraph: The notes ask to compare build/ with the release, so I kept the build directory. It contains app.js.
+- text: {{clock}}
 - button "Copy"
 - button "Good response"
 - button "Bad response"
 - button "Branch into a new conversation"
-- text: {{clock}}
 - textbox "Message or run a task, / commands, @ files or sessions"
 - button "Add files or run commands"
 - 'button "Access mode, current: Auto"': Auto
 - 'button "Session mode: Legacy mode"': Legacy mode
-- button "Select model, current DeepSeek-V4-Flash": DeepSeek-V4-Flash
+- button "Push guard ON" [pressed]
+- button "Select model, current DeepSeek · DeepSeek-V4-Flash": DeepSeek · DeepSeek-V4-Flash
 - button "Send message" [disabled]
 - button "1 turns 4 steps"
 
@@ -167,6 +169,7 @@
 - button "Add files or run commands"
 - 'button "Access mode, current: Auto"': Auto
 - 'button "Session mode: Legacy mode"': Legacy mode
-- button "Select model, current DeepSeek-V4-Flash": DeepSeek-V4-Flash
+- button "Push guard ON" [pressed]
+- button "Select model, current DeepSeek · DeepSeek-V4-Flash": DeepSeek · DeepSeek-V4-Flash
 - button "Send message" [disabled]
 - button "1 turns 4 steps"

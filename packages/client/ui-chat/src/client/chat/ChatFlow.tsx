@@ -55,10 +55,11 @@ function isLocalSubmission(item: PendingInput): item is PendingSubmission {
 export const ChatFlow = memo(function ChatFlow({
   entries, admittingInputs, pendingInputs, lastInputTurn, deferCollapse,
   useSession, useChat, useChatNode, useChatNodeBottom, useChatNodeProcess, useChatGroup, usePresentation, useConnectionState,
-  useStore, actions, renderSlot, renderFactorySlot, t, useGroupAction, useGroupHeaderAction,
+  useStore, actions, renderSlot, renderFactorySlot, t, useGroupAction, useGroupHeaderAction, useClockTimeZone,
   cwd, openFile, inspectCall, inspectRequest, forkAt, loadImage,
 }: ChatFlowSlotProps) {
   const nodeStore = useChat(snapshot => snapshot.nodes)
+  const clockTimeZone = useClockTimeZone(zone => zone)
   const running = useSession(snapshot => snapshot.running)
   const disconnected = useConnectionState(state => state === 'disconnected' || state === 'connecting')
   const latestTurnAnchor = useChat(snapshot => snapshot.navigation.items().at(-1)?.anchorKey)
@@ -78,7 +79,7 @@ export const ChatFlow = memo(function ChatFlow({
   const seatProps = {
     nodeStore, useChatNode, useChatNodeBottom, useChatNodeProcess, usePresentation,
     useStore, actions, renderSlot, t, useGroupAction, deferCollapse,
-    cwd, openFile, inspectCall, inspectRequest, forkAt, loadImage,
+    cwd, clockTimeZone, openFile, inspectCall, inspectRequest, forkAt, loadImage,
   }
   const rows = entries.map((entry) => {
     switch (entry.kind) {
@@ -103,7 +104,7 @@ export const ChatFlow = memo(function ChatFlow({
   const admitsBatchStart = hasProgressed && node?.kind !== 'steering'
   const admittingRows: ReactElement[] = admittingInputs.map((item, index) => (
     isLocalSubmission(item)
-      ? <PendingSubmissionBubble key={item.requestId} submission={item} pending={false}
+      ? <PendingSubmissionBubble key={item.requestId} submission={item} clockTimeZone={clockTimeZone} pending={false}
         batchStart={admitsBatchStart && index === 0}
         loadImage={loadImage} renderFactorySlot={renderFactorySlot} t={t} />
       : <PendingSteeringBubble key={item.id} content={item.content} pending={false}
@@ -112,7 +113,7 @@ export const ChatFlow = memo(function ChatFlow({
   ))
   const pendingRows: ReactElement[] = pendingInputs.map(item => (
     isLocalSubmission(item)
-      ? <PendingSubmissionBubble key={item.requestId} submission={item} pending
+      ? <PendingSubmissionBubble key={item.requestId} submission={item} clockTimeZone={clockTimeZone} pending
         loadImage={loadImage} renderFactorySlot={renderFactorySlot} t={t} />
       : <PendingSteeringBubble key={item.id} content={item.content} pending
         loadImage={loadImage} renderFactorySlot={renderFactorySlot} t={t} />

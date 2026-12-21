@@ -66,7 +66,7 @@ describe.skipIf(MODE === 'record')('web e2e: catalog model badges', () => {
     const trigger = page.getByRole('button', { name: /^选择模型/ })
     await trigger.getByText('新', { exact: true }).waitFor()
     expect(await trigger.textContent()).toContain(`新 ${NAME}`)
-    expect(await trigger.getAttribute('aria-label')).toBe(`选择模型，当前 ${NAME}`)
+    expect(await trigger.getAttribute('aria-label')).toBe(`选择模型，当前 DeepSeek · ${NAME}`)
     expect(await trigger.getByText('新', { exact: true }).getAttribute('data-tone')).toBe('success')
     try {
       await trigger.click()
@@ -104,7 +104,7 @@ describe.skipIf(MODE === 'record')('web e2e: catalog model badges', () => {
     await trigger.click()
     await summary.click()
     await toggle.click()
-    await expect.poll(() => trigger.getAttribute('aria-label')).toBe('选择模型，当前 DeepSeek-V4.1-Flash · High · Team')
+    await expect.poll(() => trigger.getAttribute('aria-label')).toBe('选择模型，当前 DeepSeek 账号 · DeepSeek-V4.1-Flash · High · Team')
     await toggle.press('Escape')
     await effort.waitFor()
     const enabled = await trigger.ariaSnapshot()
@@ -112,7 +112,7 @@ describe.skipIf(MODE === 'record')('web e2e: catalog model badges', () => {
 
     await effort.click()
     await menu.getByRole('menuitemradio', { name: LONG_EFFORT, exact: true }).click()
-    await expect.poll(() => trigger.getAttribute('title')).toBe(`${NAME} · ${LONG_EFFORT} · Team`)
+    await expect.poll(() => trigger.getAttribute('title')).toBe(`DeepSeek 账号 · ${NAME} · ${LONG_EFFORT} · Team`)
     expect(await trigger.evaluate(button => button.scrollWidth <= button.clientWidth)).toBe(true)
     expect(await trigger.getByText(LONG_EFFORT, { exact: true }).evaluate(text =>
       text.clientWidth > 0 && text.scrollWidth > text.clientWidth && getComputedStyle(text).textOverflow === 'ellipsis')).toBe(true)
@@ -133,7 +133,7 @@ describe.skipIf(MODE === 'record')('web e2e: catalog model badges', () => {
     await trigger.click()
     await summary.click()
     await toggle.click()
-    await expect.poll(() => trigger.getAttribute('aria-label')).toBe('选择模型，当前 DeepSeek-V4.1-Flash，推理等级 High')
+    await expect.poll(() => trigger.getAttribute('aria-label')).toBe('选择模型，当前 DeepSeek 账号 · DeepSeek-V4.1-Flash，推理等级 High')
     await trigger.click()
     await compareOrRefreshGolden(TEAM_EXPECTED,
       `## Enabled\n\n${enabled}\n${settings}\n\n## Long effort\n\n${longEffort}\n\n## Disabled\n\n${await trigger.ariaSnapshot()}`, MODE)
@@ -166,7 +166,7 @@ describe.skipIf(MODE === 'record')('web e2e: catalog model badges', () => {
       expect(await updated.locator('[data-tone]').getAttribute('data-tone')).toBe('success')
       adapter.badge = undefined
       scaffold.ctx.emit('llm/models-updated', provider)
-      await expect.poll(() => trigger.textContent()).toBe('Live model')
+      await expect.poll(() => trigger.textContent()).toBe('live-badge · Live model')
       const cleared = page.getByRole('menuitemradio', { name: 'Live model', exact: true })
       await cleared.waitFor()
       expect(await cleared.locator('[data-tone]').count()).toBe(0)
@@ -186,7 +186,7 @@ describe.skipIf(MODE === 'record')('web e2e: catalog model badges', () => {
       await trigger.click()
       await page.getByRole('menuitem', { name: /^模型/ }).click()
       await page.getByRole('menuitemradio', { name: `${LONG_NAME} Preview`, exact: true }).click()
-      await expect.poll(() => trigger.textContent()).toBe(`Preview ${LONG_NAME}`)
+      await expect.poll(() => trigger.textContent()).toBe(`DeepSeek · Preview ${LONG_NAME}`)
       const triggerBadge = trigger.getByText('Preview', { exact: true })
       const triggerBox = (await trigger.boundingBox())!
       const triggerBadgeBox = (await triggerBadge.boundingBox())!
@@ -198,7 +198,7 @@ describe.skipIf(MODE === 'record')('web e2e: catalog model badges', () => {
       await trigger.click()
       await page.getByRole('menuitem', { name: /^智能体团队协作 / }).click()
       await page.getByRole('switch', { name: '开启智能体团队协作' }).click()
-      await expect.poll(() => trigger.getAttribute('aria-label')).toBe(`选择模型，当前 ${LONG_NAME} · Team`)
+      await expect.poll(() => trigger.getAttribute('aria-label')).toBe(`选择模型，当前 DeepSeek · ${LONG_NAME} · Team`)
       await trigger.click()
       await page.locator('[data-model-menu]').waitFor({ state: 'hidden' })
       const teamIcon = trigger.locator('svg[data-icon="dsw-icon-agents-outline-regular"]:visible')

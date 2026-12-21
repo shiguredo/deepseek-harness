@@ -198,6 +198,7 @@ export function apply(ctx: ClientContext): void {
           'plugins.item': { kind: 'list', scope: 'root' },
           'plugins.item.preview': { kind: 'keyed', scope: 'root' },
           'plugins.item.control': { kind: 'keyed', scope: 'root' },
+          'plugins.shiguredo': { kind: 'list', scope: 'root' },
           'plugins.bundle.activation': { kind: 'keyed', scope: 'root' },
           'plugins.bundle.config': { kind: 'keyed', scope: 'root' },
           'plugins.bundle.settings': { kind: 'list', scope: 'root' },

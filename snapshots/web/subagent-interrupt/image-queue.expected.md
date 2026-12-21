@@ -21,12 +21,12 @@
 - button "Stopped" [disabled] [expanded]
 - button "Injected context"
 - paragraph: partial
-- text: Stopped
+- text: Stopped {{clock}}
 - button "Copy"
 - button "Good response"
 - button "Bad response"
 - button "Branch into a new conversation"
-- text: {{clock}} Keep working until I stop you again. {{clock}}
+- text: Keep working until I stop you again. {{clock}}
 - button "Copy"
 - paragraph: partial
 - status: Deep diving
@@ -51,6 +51,7 @@
 - textbox "Cmd/Ctrl+Enter steers all queued messages"
 - button "Add files or run commands"
 - 'button "Access mode, current: Custom"': Custom
-- button "Select model, current DeepSeek-V4-Flash": DeepSeek-V4-Flash
+- button "Push guard ON" [pressed]
+- button "Select model, current DeepSeek · DeepSeek-V4-Flash": DeepSeek · DeepSeek-V4-Flash
 - button "Stop generating"
 - button "1 turns 1 steps"

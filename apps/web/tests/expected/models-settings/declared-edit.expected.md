@@ -49,6 +49,13 @@
           - text: 推理等级
           - button "推理等级说明": "?"
           - switch "推理等级 1" [checked]
+          - text: 默认推理强度
+          - combobox "默认推理强度 1":
+            - option "未设置" [selected]
+            - option "off"
+            - option "low"
+            - option "high"
+          - text: 会话尚未选择推理强度时使用。路由的推理强度设置优先；两者都未设置时，提供 Off 的模型从 Off 开始。
           - combobox "档位 1":
             - option "minimal"
             - option "low" [selected]

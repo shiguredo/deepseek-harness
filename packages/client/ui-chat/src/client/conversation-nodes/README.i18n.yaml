@@ -33,8 +33,11 @@
   en: b25bf00ce3a6a119
   zh: 0ab47a4014ea5e1e
 /chat-conversation-node-rules/display-modes/collapse-timing:
-  en: d1311deea4fbe926
-  zh: 8200179e54d13c80
+  en: 99461d82b71899bb
+  zh: db5d5407ffe203ff
+/chat-conversation-node-rules/display-modes/message-clocks:
+  en: 3b398c1e37242377
+  zh: ca1d78b0392dacdf
 /chat-conversation-node-rules/display-modes/replies-after-collapse:
   en: 8e775c43878ae31a
   zh: 4c1063c0071ebdbd

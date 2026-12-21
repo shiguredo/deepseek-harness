@@ -21,6 +21,13 @@
   margin-top: var(--turn-card-offset, 4px);
 }
 
+/* The timestamp line hugs the action row it dates, at the same 2px step the
+   user bubble keeps between its clock and bubble. The root gap still separates
+   the whole footer block from the content above. */
+.clock {
+  margin-bottom: -18px;
+}
+
 .actions {
   margin-top: var(--turn-actions-offset, 4px);
   margin-left: -6px;

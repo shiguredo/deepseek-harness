@@ -10,19 +10,19 @@
 - button "Source code"
 - button "Tool call subagent_claude_code · Read the fixture response"
 - paragraph: Waiting for the child result.
+- text: {{clock}}
 - button "Copy"
 - button "Good response"
 - button "Bad response"
 - button "Branch into a new conversation"
-- text: {{clock}}
 - button "Subagent run completed {{clock}}":
   - text: Subagent run completed
   - time: {{clock}}
 - status: Completed
 - button "Completed in {{duration}}" [disabled]
 - paragraph: DONE
+- text: {{clock}}
 - button "Copy"
 - button "Good response"
 - button "Bad response"
 - button "Branch into a new conversation"
-- text: {{clock}}

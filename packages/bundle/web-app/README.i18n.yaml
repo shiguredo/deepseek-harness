@@ -29,6 +29,9 @@
 /deepseek-ai-dsh-web-app/use-this-package/running-over-ssh:
   en: df205a26b6d49168
   zh: e46ed7cf9e06248a
+/deepseek-ai-dsh-web-app/use-this-package/running-more-than-one-server-on-one-machine:
+  en: f589a98b6e382652
+  zh: a25d41f373206042
 /deepseek-ai-dsh-web-app/use-this-package/per-session-agent-setup:
   en: c24789acc995380a
   zh: 74159d008c2252e2
@@ -36,8 +39,8 @@
   en: d3967ad93fb9a83a
   zh: fd2ca7b9b7004ae6
 /deepseek-ai-dsh-web-app/understand-the-implementation/patch-semantics:
-  en: 546fd6fbac5ad310
-  zh: ef224714fbb1e466
+  en: b376325406390c6c
+  zh: 44d0c558ff8937f4
 /deepseek-ai-dsh-web-app/understand-the-implementation/advertised-application-url:
   en: 0b22e03e28d41420
   zh: fd45a97dd4336c25
@@ -45,8 +48,8 @@
   en: 7877e9da8aaa5151
   zh: 3e96acf88f81baf2
 /deepseek-ai-dsh-web-app/understand-the-implementation/source-map:
-  en: 447f3510360c00b0
-  zh: 2ac082c12ba8e7b3
+  en: db93e6d489abb70c
+  zh: 5039147be067e7ac
 /deepseek-ai-dsh-web-app/further-exploration:
   en: f81694f7424e2988
   zh: 6643f9227039e228

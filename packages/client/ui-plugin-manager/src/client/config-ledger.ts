@@ -1,10 +1,11 @@
 /**
  * Which plugins bring their own configuration to the Plugins page, read from
- * the three slots the page declares (the official plugins listed beside the
- * official bundles, the bundles with a form on their page, the rows with a
- * page of their own) and from the Factory-declared `settings.section` (the
- * plugins' settings pages). The projection follows the slot ledgers and the
- * active locale and keeps its snapshot until one of them moves.
+ * the slots the page declares (the official plugins listed beside the official
+ * bundles, the Shiguredo built-in plugin settings group, the bundles with a
+ * form on their page, the rows with a page of their own) and from the
+ * Factory-declared `settings.section` (the plugins' settings pages). The
+ * projection follows the slot ledgers and the active locale and keeps its
+ * snapshot until one of them moves.
  */
 
 import type { Context as ClientContext } from '@deepseek-ai/cordis'
@@ -34,6 +35,7 @@ export interface SettingsSectionItem {
  */
 export interface ConfigLedger {
   readonly items: readonly OfficialItem[]
+  readonly shiguredo: readonly OfficialItem[]
   readonly itemControls: ReadonlySet<string>
   readonly bundles: ReadonlySet<string>
   readonly rows: ReadonlySet<string>
@@ -50,7 +52,7 @@ export function rowConfigKey(bundle: string, rowId: string): string {
   return `${bundle}#${rowId}`
 }
 
-const SLOTS = ['plugins.item', 'plugins.item.control', 'plugins.bundle.config', 'plugins.row.config', 'settings.section'] as const
+const SLOTS = ['plugins.item', 'plugins.shiguredo', 'plugins.item.control', 'plugins.bundle.config', 'plugins.row.config', 'settings.section'] as const
 
 /**
  * Project the configuration ledgers as one observable the page binds.
@@ -60,7 +62,13 @@ const SLOTS = ['plugins.item', 'plugins.item.control', 'plugins.bundle.config', 
 export function configLedgerSource(ctx: ClientContext): HostObservable<ConfigLedger> {
   let versions: readonly number[] = []
   let revision = -1
-  let ledger: ConfigLedger = { items: [], itemControls: new Set(), bundles: new Set(), rows: new Set(), sections: [] }
+  let ledger: ConfigLedger = { items: [], shiguredo: [], itemControls: new Set(), bundles: new Set(), rows: new Set(), sections: [] }
+  const itemsOf = (name: 'plugins.item' | 'plugins.shiguredo'): readonly OfficialItem[] =>
+    ctx.slots.entries(name).map(entry => ({
+      /* v8 ignore next -- list-slot registration requires id */
+      id: entry.options.id ?? '',
+      label: resolveSlotLabel(entry.options.label) ?? '',
+    }))
   const keysOf = (name: 'plugins.item.control' | 'plugins.bundle.config' | 'plugins.row.config'): ReadonlySet<string> =>
     new Set(ctx.slots.entries(name).flatMap(entry => entry.options.key === undefined ? [] : [entry.options.key]))
   return {
@@ -71,11 +79,8 @@ export function configLedgerSource(ctx: ClientContext): HostObservable<ConfigLed
         versions = next
         revision = current
         ledger = {
-          items: ctx.slots.entries('plugins.item').map(entry => ({
-            /* v8 ignore next -- list-slot registration requires id */
-            id: entry.options.id ?? '',
-            label: resolveSlotLabel(entry.options.label) ?? '',
-          })),
+          items: itemsOf('plugins.item'),
+          shiguredo: itemsOf('plugins.shiguredo'),
           itemControls: keysOf('plugins.item.control'),
           bundles: keysOf('plugins.bundle.config'),
           rows: keysOf('plugins.row.config'),

@@ -71,7 +71,7 @@ export interface ReasoningEffortsFailure {
   /** Zero-based model position. */
   index: number
   /** Message key owned by the Models settings section. */
-  key: 'modelReasoningValueRequired' | 'modelReasoningNeedsLevel' | 'modelReasoningLevelsOnly'
+  key: 'modelReasoningValueRequired' | 'modelReasoningNeedsLevel' | 'modelReasoningLevelsOnly' | 'modelReasoningDefaultNotOffered'
 }
 
 /**
@@ -97,12 +97,26 @@ function outsideLevels(only: readonly string[], level: string, wire: unknown): b
 export function validateReasoningEfforts(value: unknown, only?: readonly string[]): ReasoningEffortsFailure | undefined {
   for (const [index, model] of modelDrafts(value).entries()) {
     const entries = readEfforts(model)
-    if (entries === undefined) continue
+    if (entries === undefined) {
+      // A model whose reasoning levels the catalog supplies may still name a
+      // default effort; only a disabled model can be judged here.
+      if (model['reasoningEfforts'] === false && model['defaultReasoningEffort'] !== undefined) {
+        return { index, key: 'modelReasoningDefaultNotOffered' }
+      }
+      continue
+    }
     if (only !== undefined && entries.some(([level, wire]) => outsideLevels(only, level, wire))) {
       return { index, key: 'modelReasoningLevelsOnly' }
     }
     if (entries.some(([level, wire]) => !acceptedValue(level, wire))) return { index, key: 'modelReasoningValueRequired' }
     if (!entries.some(([level]) => level !== 'off')) return { index, key: 'modelReasoningNeedsLevel' }
+    const fallback = model['defaultReasoningEffort']
+    if (fallback !== undefined && fallback !== null) {
+      const offered = entries.filter(([level, wire]) => acceptedValue(level, wire)).map(([level]) => level)
+      if (typeof fallback !== 'string' || !offered.includes(fallback)) {
+        return { index, key: 'modelReasoningDefaultNotOffered' }
+      }
+    }
   }
   return undefined
 }
@@ -115,6 +129,8 @@ interface ModelReasoningEffortsProps {
   levels: readonly string[]
   /** Whether the route's protocol accepts only {@link levels}, each sent under its own name. */
   levelsOnly: boolean
+  /** Whether the model inherits its reasoning levels from the installed catalog while the field is absent. */
+  inheritsCatalog?: boolean
   /** One-based row position for accessible names. */
   position: number
   /** Prevent changes while read-only or saving. */
@@ -133,7 +149,7 @@ interface ModelReasoningEffortsProps {
  * @returns the reasoning-level group.
  */
 export function ModelReasoningEfforts(props: ModelReasoningEffortsProps): ReactNode {
-  const { model, levels, levelsOnly, position, disabled, t, onChange } = props
+  const { model, levels, levelsOnly, position, disabled, t, onChange, inheritsCatalog = false } = props
   const entries = readEfforts(model)
   // Only the focused field keeps its own text, so a field cleared while typing
   // stays empty although its level's name is stored. Leaving the field drops
@@ -144,6 +160,26 @@ export function ModelReasoningEfforts(props: ModelReasoningEffortsProps): ReactN
   const used = entries?.map(([level]) => level) ?? []
 
   const write = useCallback((next: Entries | undefined): void => { onChange(withEfforts(model, next)) }, [model, onChange])
+  const writeDefault = useCallback((next: string): void => {
+    const updated = { ...model }
+    if (next === '') Reflect.deleteProperty(updated, 'defaultReasoningEffort')
+    else updated['defaultReasoningEffort'] = next
+    onChange(updated)
+  }, [model, onChange])
+  const storedDefault = typeof model['defaultReasoningEffort'] === 'string' && model['defaultReasoningEffort'] !== ''
+    ? model['defaultReasoningEffort']
+    : undefined
+  // A model whose levels come from the installed catalog cannot be judged from
+  // the draft; the adapter still refuses a level that catalog does not offer.
+  const offeredDefaults = entries === undefined
+    ? levels
+    : levels.filter(level => entries.some(([candidate, wire]) => candidate === level && acceptedValue(candidate, wire)))
+  const defaultChoices = storedDefault !== undefined && !offeredDefaults.includes(storedDefault)
+    ? [...offeredDefaults, storedDefault]
+    : offeredDefaults
+  const defaultRefused = storedDefault !== undefined && (
+    model['reasoningEfforts'] === false
+      || (entries !== undefined && !offeredDefaults.includes(storedDefault)))
   const replaceAt = (current: Entries, index: number, entry: readonly [string, unknown]): Entries =>
     current.map((existing, at) => at === index ? entry : existing)
 
@@ -182,7 +218,18 @@ export function ModelReasoningEfforts(props: ModelReasoningEffortsProps): ReactN
     ...levels.filter(choice => choice === level || !used.includes(choice)),
   ]
   const initialEntries = INITIAL_LEVELS.filter(level => levels.includes(level)).map(level => [level, defaultValue(level)] as const)
-  const onReasoningChange = useCallback((on: boolean): void => { write(on ? initialEntries : undefined) }, [initialEntries, write])
+  const onReasoningChange = useCallback((on: boolean): void => {
+    if (on) {
+      write(initialEntries)
+      return
+    }
+    // A hand-declared model without reasoning levels does not reason, so a
+    // default effort would leave the row unserviceable. A catalog model keeps
+    // its declared default because its catalog levels take over again.
+    const updated = withEfforts(model, undefined)
+    if (!inheritsCatalog) Reflect.deleteProperty(updated, 'defaultReasoningEffort')
+    onChange(updated)
+  }, [initialEntries, write, model, inheritsCatalog, onChange])
 
   const refused = entries?.some(([level, wire]) => !acceptedValue(level, wire)) === true
   const missingLevel = entries !== undefined && !used.some(level => level !== 'off')
@@ -275,6 +322,31 @@ export function ModelReasoningEfforts(props: ModelReasoningEffortsProps): ReactN
           onChange={onReasoningChange}
         />
       </div>
+      {entries === undefined && !inheritsCatalog
+        ? null
+        : (
+          <label className={styles['modelField']}>
+            <span className={styles['modelFieldLabel']}>{t('modelReasoningDefault')}</span>
+            <select
+              className={`${styles['input']} ${styles['selectInput']}`}
+              value={storedDefault ?? ''}
+              aria-label={`${t('modelReasoningDefault')} ${String(position)}`}
+              aria-invalid={defaultRefused}
+              disabled={disabled}
+              onChange={(event) => { writeDefault(event.target.value) }}
+            >
+              <option value="">{t('modelReasoningDefaultUnset')}</option>
+              {defaultChoices.map(level => (
+                <option key={level} value={level}>{level}</option>
+              ))}
+            </select>
+            {defaultRefused
+              ? <p className={styles['error']}>{t('modelReasoningDefaultNotOffered')}</p>
+              : storedDefault === undefined
+                ? <span className={styles['advancedHint']}>{t('modelReasoningDefaultHint')}</span>
+                : null}
+          </label>
+        )}
       {levelRows}
     </div>
   )

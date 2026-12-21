@@ -5,7 +5,7 @@ import type { SettingsFormLabels } from '@deepseek-ai/dsh-client-ui-primitives/c
 /** Locale keys the page renders. */
 export type WebSearchSettingsLocaleKey =
   | 'title' | 'description' | 'searchSection' | 'fetchSection'
-  | 'providerDeepSeek' | 'providerLocal' | 'providerDeepSeekFetch' | 'providerMissing' | 'providerAuto' | 'searchAutoHint'
+  | 'providerDeepSeek' | 'providerLocal' | 'providerDeepSeekFetch' | 'providerMissing' | 'providerMissingHint' | 'providerAuto' | 'searchAutoHint'
   | 'providerLegacy' | 'legacyKeyHint' | 'maxUses' | 'maxUsesHint' | 'invalidMaxUses'
   | 'providersFailed' | 'providersLoading' | 'retry'
   | 'pluginProviderHint' | 'searchGuide' | 'searchGuideUrl'
@@ -32,6 +32,7 @@ export const en: Record<WebSearchSettingsLocaleKey, string> = {
   providerLocal: 'Direct fetch',
   providerDeepSeekFetch: 'DeepSeek Fetch API',
   providerMissing: '{id} (not loaded)',
+  providerMissingHint: 'The provider this deployment selects is not registered by any loaded plugin. Choose another provider, or enable the plugin that provides it; a change to the plugin composition or the launching environment takes effect after the dsh server restarts.',
   providerAuto: 'Automatic',
   searchAutoHint: 'Uses DeepSeek Search API. Incurs charges, paid by the account or API key chosen under Billing.',
   providersFailed: 'Could not load all options',
@@ -81,6 +82,7 @@ export const zh: Record<WebSearchSettingsLocaleKey, string> = {
   providerLocal: '本机直接获取',
   providerDeepSeekFetch: 'DeepSeek Fetch API',
   providerMissing: '{id}（未加载）',
+  providerMissingHint: '本部署选择的提供方没有已加载的插件注册。请选择其他提供方，或启用提供它的插件；修改插件组合或启动环境后，重启 dsh 服务器才会生效。',
   providerAuto: '自动选择',
   searchAutoHint: '使用 DeepSeek Search API。会产生费用，由「计费方式」选定的账号或 API Key 支付。',
   providersFailed: '未能加载全部选项',
@@ -139,6 +141,7 @@ export const ja = {
   'providerLocal': '直接取得',
   'providerDeepSeekFetch': 'DeepSeek Fetch API',
   'providerMissing': '{id}（未読み込み）',
+  providerMissingHint: 'このデプロイが選択しているプロバイダーは、読み込まれているどのプラグインにも登録されていません。別のプロバイダーを選ぶか、提供するプラグインを有効にしてください。プラグイン構成や起動環境の変更は、dsh サーバーの再起動後に反映されます。',
   'providerAuto': '自動',
   'searchAutoHint': 'DeepSeek Search API を使います。料金が発生し、「課金方法」で選んだアカウントまたは API キーに請求されます。',
   providersFailed: '一部の選択肢を読み込めません',
@@ -188,6 +191,7 @@ export const es = {
   providerLocal: 'Obtención directa',
   providerDeepSeekFetch: 'DeepSeek Fetch API',
   providerMissing: '{id} (no cargado)',
+  providerMissingHint: 'The provider this deployment selects is not registered by any loaded plugin. Choose another provider, or enable the plugin that provides it; a change to the plugin composition or the launching environment takes effect after the dsh server restarts.',
   providerAuto: 'Automático',
   searchAutoHint: 'Usa DeepSeek Search API. Genera cargos, que paga la cuenta o la clave de API elegida en Facturación.',
   providersFailed: 'Faltan opciones',
@@ -237,6 +241,7 @@ export const fr = {
   providerLocal: 'Récupération directe',
   providerDeepSeekFetch: 'DeepSeek Fetch API',
   providerMissing: '{id} (non chargé)',
+  providerMissingHint: 'The provider this deployment selects is not registered by any loaded plugin. Choose another provider, or enable the plugin that provides it; a change to the plugin composition or the launching environment takes effect after the dsh server restarts.',
   providerAuto: 'Automatique',
   searchAutoHint: 'Utilise DeepSeek Search API. Entraîne des frais, payés par le compte ou la clé API choisi dans Facturation.',
   providersFailed: 'Options incomplètes',
@@ -286,6 +291,7 @@ export const de = {
   providerLocal: 'Direkter Abruf',
   providerDeepSeekFetch: 'DeepSeek Fetch API',
   providerMissing: '{id} (nicht geladen)',
+  providerMissingHint: 'The provider this deployment selects is not registered by any loaded plugin. Choose another provider, or enable the plugin that provides it; a change to the plugin composition or the launching environment takes effect after the dsh server restarts.',
   providerAuto: 'Automatisch',
   searchAutoHint: 'Verwendet DeepSeek Search API. Verursacht Kosten, die das unter Abrechnung gewählte Konto oder der API-Schlüssel trägt.',
   providersFailed: 'Optionen unvollständig',
@@ -335,6 +341,7 @@ export const ru = {
   providerLocal: 'Прямая загрузка',
   providerDeepSeekFetch: 'DeepSeek Fetch API',
   providerMissing: '{id} (провайдер не загружен)',
+  providerMissingHint: 'The provider this deployment selects is not registered by any loaded plugin. Choose another provider, or enable the plugin that provides it; a change to the plugin composition or the launching environment takes effect after the dsh server restarts.',
   providerAuto: 'Автоматически',
   searchAutoHint: 'Используется DeepSeek Search API. Услуга платная: оплата идёт с аккаунта или ключа API, выбранного в разделе «Оплата».',
   providersFailed: 'Загружены не все варианты',
@@ -384,6 +391,7 @@ export const pt = {
   providerLocal: 'Obtenção direta',
   providerDeepSeekFetch: 'DeepSeek Fetch API',
   providerMissing: '{id} (não carregado)',
+  providerMissingHint: 'The provider this deployment selects is not registered by any loaded plugin. Choose another provider, or enable the plugin that provides it; a change to the plugin composition or the launching environment takes effect after the dsh server restarts.',
   providerAuto: 'Automático',
   searchAutoHint: 'Usa DeepSeek Search API. Gera cobranças, pagas pela conta ou chave de API escolhida em Cobrança.',
   providersFailed: 'Opções incompletas',

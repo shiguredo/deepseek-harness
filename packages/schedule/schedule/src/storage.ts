@@ -8,7 +8,9 @@ import type { MessageId } from '@deepseek-ai/dsh-llm/types'
 import { defineDomain, domainTable } from '@deepseek-ai/dsh-storage-domain'
 import { decodeScheduleRecord } from './domain.ts'
 import type { WorkspaceId } from '@deepseek-ai/dsh-workspace/types'
-import type { ScheduleDeliveryRecord, ScheduleId, ScheduleRecord, ScheduleSessionCreateSpec, ScheduleTarget } from './types.ts'
+import type {
+  ScheduleDeliveryRecord, ScheduleId, ScheduleModelSelection, ScheduleRecord, ScheduleSessionCreateSpec, ScheduleTarget,
+} from './types.ts'
 
 const recordSchema = z.unknown().transform((value, context): ScheduleRecord => {
   try {
@@ -75,12 +77,16 @@ export type ScheduleStoredCreate =
     readonly destination: ScheduleDestination
     /** Agent preset of the created Session; omission uses the default preset. */
     readonly agentPreset?: string
+    /** Model route of the created Session; omission follows the Host default. */
+    readonly model?: ScheduleModelSelection
   }
   | {
     /** Directory written before version 3; absent for a row that named none. */
     readonly cwd?: string
     /** Agent preset of the created Session; omission uses the default preset. */
     readonly agentPreset?: string
+    /** Model route of the created Session; omission follows the Host default. */
+    readonly model?: ScheduleModelSelection
   }
 
 /** Delivery destination as the store holds it; {@link publicTarget} gives the value the management API reports. */
@@ -112,9 +118,24 @@ const destinationSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('default') }).strict(),
 ])
 
+/** Exact model route of a Session a target creates. */
+const createModelSchema = z.object({
+  provider: z.string().min(1),
+  model: z.string().min(1),
+  reasoningEffort: z.string().min(1).exactOptional(),
+}).strict()
+
 const createSpecSchema = z.union([
-  z.object({ destination: destinationSchema, agentPreset: z.string().min(1).exactOptional() }).strict(),
-  z.object({ cwd: z.string().min(1).exactOptional(), agentPreset: z.string().min(1).exactOptional() }).strict(),
+  z.object({
+    destination: destinationSchema,
+    agentPreset: z.string().min(1).exactOptional(),
+    model: createModelSchema.exactOptional(),
+  }).strict(),
+  z.object({
+    cwd: z.string().min(1).exactOptional(),
+    agentPreset: z.string().min(1).exactOptional(),
+    model: createModelSchema.exactOptional(),
+  }).strict(),
 ])
 
 /**
@@ -146,10 +167,11 @@ export function destinationOf(create: ScheduleStoredCreate): ScheduleDestination
 export function createSpecOf(create: ScheduleStoredCreate): ScheduleSessionCreateSpec {
   const destination = destinationOf(create)
   const preset = create.agentPreset === undefined ? {} : { agentPreset: create.agentPreset }
+  const model = create.model === undefined ? {} : { model: create.model }
   switch (destination.kind) {
-    case 'workspace': return { workspaceId: destination.workspaceId, ...preset }
-    case 'directory': return { cwd: destination.cwd, ...preset }
-    case 'default': return preset
+    case 'workspace': return { workspaceId: destination.workspaceId, ...preset, ...model }
+    case 'directory': return { cwd: destination.cwd, ...preset, ...model }
+    case 'default': return { ...preset, ...model }
     /* v8 ignore next 4 -- the cases cover every destination kind. */
     default: {
       const unreachable: never = destination

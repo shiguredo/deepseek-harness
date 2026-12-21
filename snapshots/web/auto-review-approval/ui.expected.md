@@ -24,11 +24,12 @@
 - button "Bash Tag the release"
 - text: Rejected by user
 - paragraph: main is pushed. You rejected publishing and tagging, so neither ran.
+- text: {{clock}}
 - button "Copy"
 - button "Good response"
 - button "Bad response"
 - button "Branch into a new conversation"
-- text: {{clock}} Run the tests. {{clock}}
+- text: Run the tests. {{clock}}
 - button "Copy"
 - status: Completed
 - button "Completed in {{duration}}" [expanded]
@@ -37,16 +38,17 @@
 - button "Bash Run the tests"
 - text: Auto authorization failed
 - paragraph: Auto mode couldn't check the test run, so the tests did not run.
+- text: {{clock}}
 - button "Copy"
 - button "Good response"
 - button "Bad response"
 - button "Branch into a new conversation"
-- text: {{clock}}
 - textbox "Message or run a task, / commands, @ files or sessions"
 - button "Add files or run commands"
 - 'button "Access mode, current: Auto"': Auto
 - 'button "Session mode: Legacy mode"': Legacy mode
-- button "Select model, current DeepSeek-V4-Flash": DeepSeek-V4-Flash
+- button "Push guard ON" [pressed]
+- button "Select model, current DeepSeek · DeepSeek-V4-Flash": DeepSeek · DeepSeek-V4-Flash
 - button "Send message" [disabled]
 - button "2 turns 5 steps"
 
@@ -78,11 +80,12 @@
 - button "Bash Tag the release"
 - text: Rejected by user
 - paragraph: main is pushed. You rejected publishing and tagging, so neither ran.
+- text: {{clock}}
 - button "Copy"
 - button "Good response"
 - button "Bad response"
 - button "Branch into a new conversation"
-- text: {{clock}} Run the tests. {{clock}}
+- text: Run the tests. {{clock}}
 - button "Copy"
 - status: Completed
 - button "Completed in {{duration}}" [expanded]
@@ -92,15 +95,16 @@
 - text: "Auto authorization failed OUT Auto authorization couldn't check this call, so the tool was not executed. Cause: the review request to deepseek-official/deepseek-v4-flash failed (SERVER: review provider unavailable)"
 - button "Inspect"
 - paragraph: Auto mode couldn't check the test run, so the tests did not run.
+- text: {{clock}}
 - button "Copy"
 - button "Good response"
 - button "Bad response"
 - button "Branch into a new conversation"
-- text: {{clock}}
 - textbox "Message or run a task, / commands, @ files or sessions"
 - button "Add files or run commands"
 - 'button "Access mode, current: Auto"': Auto
 - 'button "Session mode: Legacy mode"': Legacy mode
-- button "Select model, current DeepSeek-V4-Flash": DeepSeek-V4-Flash
+- button "Push guard ON" [pressed]
+- button "Select model, current DeepSeek · DeepSeek-V4-Flash": DeepSeek · DeepSeek-V4-Flash
 - button "Send message" [disabled]
 - button "2 turns 5 steps"

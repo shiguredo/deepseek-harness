@@ -20,6 +20,7 @@
   - tabpanel "第三方模型提供商":
     - text: 提供商
     - combobox "提供商":
+      - option "akamai"
       - option "amazon-bedrock"
       - option "ant-ling"
       - option "anthropic"
@@ -30,6 +31,7 @@
       - option "cloudflare-workers-ai"
       - option "deepseek"
       - option "fireworks"
+      - option "fireworks-nexus"
       - option "github-copilot"
       - option "google"
       - option "google-vertex"
@@ -43,6 +45,7 @@
       - option "moonshotai"
       - option "moonshotai-cn"
       - option "nvidia"
+      - option "ollama-cloud"
       - option "openai"
       - option "openai-codex"
       - option "opencode"

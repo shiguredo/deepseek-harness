@@ -160,7 +160,10 @@ function ctxWith(face: object): PageContext {
   const existing = contexts.get(face)
   if (existing !== undefined) return existing
   const ctx = Object.assign(new Context(), { remote: { ...face,
-    models: { initializeDefaultModel: async () => ({ ok: true, value: undefined }) },
+    models: {
+      initializeDefaultModel: async () => ({ ok: true, value: undefined }),
+      catalog: async () => ({ ok: true, value: { groups: [] } }),
+    },
   } })
   contexts.set(face, ctx)
   return ctx
@@ -861,7 +864,9 @@ describe('endpoint interrogation', () => {
     expect(screen.queryByRole('checkbox', { name: 'Fresh' })).toBeNull()
     const boxes = [...dialog.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')]
     expect(boxes.map(box => box.checked)).toEqual([true, false])
-    fireEvent.click(screen.getByRole<HTMLInputElement>('checkbox', { name: 'fresh' }))
+    // The row leads with its display name and keeps the id beneath it, so
+    // the checkbox names both texts the row shows.
+    fireEvent.click(screen.getByRole<HTMLInputElement>('checkbox', { name: /fresh/i }))
     fireEvent.click(screen.getByText(en.fetchAdopt))
 
     // An adopted model joins the list folded, named by its ID and display name.
@@ -1143,8 +1148,12 @@ describe('endpoint interrogation', () => {
     fireEvent.click(screen.getByText(en.fetchModels))
     const dialog = await screen.findByRole('dialog')
     const search = screen.getByLabelText<HTMLInputElement>(en.fetchSearch)
+    // A named candidate leads with its display name and keeps the raw id as
+    // the exact handle the profile stores beside it.
+    expect(dialog.textContent).toContain('Beta Display')
     expect(dialog.textContent).toContain('opaque-id')
-    expect(dialog.textContent).not.toContain('Beta Display')
+    expect(screen.getByText('Beta Display').getAttribute('title')).toBe('Beta Display')
+    expect(screen.getByText('opaque-id').getAttribute('title')).toBe('opaque-id')
     expect([...dialog.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')]
       .map(box => box.checked)).toEqual([true, true, true])
 
@@ -1153,6 +1162,7 @@ describe('endpoint interrogation', () => {
     expect(dialog.textContent).not.toContain('opaque-id')
 
     fireEvent.change(search, { target: { value: 'beta' } })
+    expect(dialog.textContent).toContain('Beta Display')
     expect(dialog.textContent).toContain('opaque-id')
     expect(dialog.textContent).not.toContain('alpha')
 

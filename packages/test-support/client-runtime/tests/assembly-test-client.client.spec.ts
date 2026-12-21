@@ -247,7 +247,15 @@ describe('TestClient (jsdom)', () => {
   })
 
   it('fails loud by teardown at the latest when a boot-time endpoint has no fixture', async () => {
-    const mock = RemoteMock.create()
+    // The fork's composer git-branch chip and provider sign-in section read
+    // their namespaces during boot; answer those reads so this test still
+    // reaches the missing boot-time fixture it guards.
+    const mock = RemoteMock.create().load({
+      unary: {
+        'workspaceGit/status': ok({ kind: 'none' }),
+        'modelSignIn/list': ok([]),
+      },
+    })
     const run = TestClient.start({ roster: webApp }, mock, { mount: true }).then(client => client.dispose())
     await expect(run).rejects.toThrow(/session\/control|workspace\/follow|session\/list|settings\/describe/)
   })
